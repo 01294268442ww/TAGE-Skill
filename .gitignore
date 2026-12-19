@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# TAGE-Skill experiment hygiene
+runs/
+cache/
+aw_worlds/
+*.npz
+*.jsonl
+*.lock
+.env
+.env.*
+.DS_Store
