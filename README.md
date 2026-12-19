@@ -47,9 +47,18 @@ Exact McNemar contrasts vs `v6_alf_q3_tage`: `no_idle` (`-9.0 pp, p=0.0075`), `o
 
 Against the oracle-filtered `v5_ws_q3_k4_realsucc` (`29.0%`), `v6_ws_q3_raw_tage` improves by `+5.5 pp` (`+14/-3`, exact McNemar `p=0.0127`).
 
-## Phase 1: AppWorld (`dev` -> `test_normal`)
+## Phase 1: AppWorld (`dev=57` Complete)
 
-Arms: `v7_aw_base`, `v7_aw_openloop`, `v7_aw_tage` (Mode A DiD), `v7_aw_mode_b` (Mode B black-box flip). Metrics: `TGC (SR)`, `SGC`, `#Steps`, `#Calls`.
+Full summary: [results/phase1_appworld_dev.md](results/phase1_appworld_dev.md) (`colab_v7_aw_dev_pro6000`, `err/rt = 0/0`).
+
+| Arm | N | TGC (SR) | SGC (scenarios) | `#Steps` | `#Calls (act+ovh)` | `pair_cos (>=0.7)` | `quar (fk/idle)` | `tot_Mtok` |
+|---|---:|---:|---:|---:|---:|---|---:|---:|
+| `v7_aw_base` | 57 | 22.8% | 10.5% (2/19) | 23.09 | 23.1 (23.1+0.0) | - | - | 5.92 |
+| `v7_aw_q3_openloop_prune` | 57 | 40.4% | 15.8% (3/19) | 20.32 | 21.3 (20.3+1.0) | 0.529 (9.9%) | 53 (46/7) | 6.54 |
+| **`v7_aw_q3_tage`** | 57 | **43.9%** | **26.3% (5/19)** | 20.47 | 58.1 (20.5+37.6) | 0.559 (15.7%) | 42 (28/14) | 17.29 |
+| `v7_aw_q3_tage_mode_b` | 57 | 35.1% | 15.8% (3/19) | 21.11 | 50.4 (21.1+29.2) | 0.546 (16.4%) | 49 (45/4) | 14.25 |
+
+Exact McNemar contrasts vs `v7_aw_q3_tage`: `base` (`+21.1 pp, p=0.001831`), `openloop_prune` (`+3.5 pp, p=0.7539`), `mode_b` (`+8.8 pp, p=0.3323`).
 
 ```bash
 COLAB_API_KEY="$YOUR_KEY" python3 scripts/launch_colab_probes.py \

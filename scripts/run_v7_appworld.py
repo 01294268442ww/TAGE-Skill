@@ -383,6 +383,7 @@ def _run_aw_episode(
 
     transport.reset_counters()
     started = time.perf_counter()
+    act_calls = act_in = act_out = act_rt = 0
     actions: list[dict[str, Any]] = []
     history: list[dict[str, Any]] = []
     step_recs: list[dict[str, Any]] = []
@@ -404,9 +405,13 @@ def _run_aw_episode(
                 hist_before = list(history)
                 user_prompt = _build_aw_prompt(task_info, step, hist_before, retrieval.formatted_memory)
                 try:
-                    reply, _, _, _ = transport.complete_with_usage(
+                    reply, c_inp, c_out, c_rt = transport.complete_with_usage(
                         [{"role": "user", "content": user_prompt}]
                     )
+                    act_calls += 1
+                    act_in += int(c_inp)
+                    act_out += int(c_out)
+                    act_rt += int(c_rt)
                 except Exception as exc:
                     error = f"{type(exc).__name__}: {exc}"
                     break
@@ -424,14 +429,17 @@ def _run_aw_episode(
                     "action": code,
                     "friction": invalid,
                 })
-                actions.append({
+                act_entry: dict[str, Any] = {
                     "step": step,
                     "action_type": action_type,
                     "code": code,
                     "output": output[:2000],
                     "invalid": invalid,
                     "task_completed": completed,
-                })
+                }
+                if not code:
+                    act_entry["raw_head"] = str(reply)[:240]
+                actions.append(act_entry)
                 history.append({"step": step, "code": code, "output": output[:4000]})
                 if completed:
                     break
@@ -460,11 +468,11 @@ def _run_aw_episode(
         "steps": len(actions),
         "invalid_actions": sum(1 for a in actions if a["invalid"]),
         "empty_code_actions": sum(1 for a in actions if not a["code"]),
-        "actor_llm_calls": transport.calls,
-        "actor_input_tokens": transport.input_tokens,
-        "actor_output_tokens": transport.output_tokens,
-        "actor_reasoning_tokens": transport.reasoning_tokens,
-        "actor_total_tokens": transport.input_tokens + transport.output_tokens,
+        "actor_llm_calls": act_calls,
+        "actor_input_tokens": act_in,
+        "actor_output_tokens": act_out,
+        "actor_reasoning_tokens": act_rt,
+        "actor_total_tokens": act_in + act_out,
         "memory_injected": bool(retrieval.formatted_memory),
         "memory_chars": retrieval.debug.get("memory_chars", 0),
         "retrieval_debug": retrieval.debug,
@@ -486,7 +494,7 @@ def main() -> None:
     parser.add_argument("--model", default="")
     parser.add_argument("--embed-model", default="Qwen/Qwen3-Embedding-4B")
     parser.add_argument("--max-steps", type=int, default=25)
-    parser.add_argument("--max-tokens", type=int, default=512)
+    parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--overhead-max-tokens", type=int, default=1024)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--repeats", type=int, default=1)
@@ -704,6 +712,7 @@ def main() -> None:
                     "code": a["code"][:800],
                     "invalid": a["invalid"],
                     "task_completed": a["task_completed"],
+                    **({"raw_head": a["raw_head"]} if "raw_head" in a else {}),
                 }
                 for a in row["action_events"]
             ]
