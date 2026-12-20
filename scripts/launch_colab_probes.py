@@ -58,8 +58,22 @@ REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
 FROZEN_BASELINES_AW = "/root/ww/hyperskill_probes/run_v7_frozen_baselines.py"
 FROZEN_TEST_AW = "/root/ww/hyperskill_probes/run_v7_frozen_test.py"
+FROZEN_CHALLENGE_AW = "/root/ww/hyperskill_probes/run_v7_frozen_challenge.py"
+EXP3A_AW = "/root/ww/hyperskill_probes/run_v7_exp3a_pruning.py"
+EXT_AW = "/root/ww/hyperskill_probes/run_v7_external_baselines.py"
 REMOTE_SCRIPT_V8_TAU2 = "/root/ww/hyperskill_probes/run_v8_tau2.py"
-AW_SUITES = ("v7_appworld", "v7_aw_c8", "v7_aw_c8_frozen", "v7_aw_frozen_baselines", "v7_aw_frozen_test")
+AW_SUITES = (
+    "v7_appworld",
+    "v7_aw_c8",
+    "v7_aw_c8_frozen",
+    "v7_aw_frozen_baselines",
+    "v7_aw_frozen_test",
+    "v7_aw_frozen_challenge",
+    "v7_aw_exp3a_mb",
+    "v7_aw_exp3a_np",
+    "v7_aw_exp3a",
+    "v7_aw_external",
+)
 TAU2_SUITES = ("v8_tau2", "v8_tau2_5w")
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
@@ -87,6 +101,14 @@ SUITE_PROBES = {
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
     "v7_aw_frozen_test": ("v7_aw_ft_base", "v7_aw_ft_noprune", "v7_aw_ft_openloop", "v7_aw_ft_mode_a", "v7_aw_ft_mode_b"),
+    "v7_aw_frozen_challenge": ("v7_aw_fc_base", "v7_aw_fc_noprune", "v7_aw_fc_openloop", "v7_aw_fc_mode_a", "v7_aw_fc_mode_b"),
+    "v7_aw_exp3a_mb": ("exp3a_mb_keepall", "exp3a_mb_rand_s42", "exp3a_mb_rand_s43", "exp3a_mb_rand_s44", "exp3a_mb_inverted"),
+    "v7_aw_exp3a_np": ("exp3a_np_rand_s42", "exp3a_np_rand_s43", "exp3a_np_rand_s44"),
+    "v7_aw_exp3a": (
+        "exp3a_mb_keepall", "exp3a_mb_rand_s42", "exp3a_mb_rand_s43", "exp3a_mb_rand_s44", "exp3a_mb_inverted",
+        "exp3a_np_rand_s42", "exp3a_np_rand_s43", "exp3a_np_rand_s44",
+    ),
+    "v7_aw_external": ("v7_aw_ext_ace", "v7_aw_ext_rb"),
     "v7_appworld": ("v7_aw_base", "v7_aw_openloop", "v7_aw_tage", "v7_aw_mode_b"),
     "v8_tau2": ("v8_t2_base", "v8_t2_openloop", "v8_t2_tage", "v8_t2_mode_b"),
     "v8_tau2_5w": ("v8_t2_base", "v8_t2_noprune", "v8_t2_openloop", "v8_t2_tage", "v8_t2_mode_b"),
@@ -394,6 +416,54 @@ def _worker_cmd_parts(
             "--temperature", str(args.temperature),
         ]
     if args.suite in AW_SUITES:
+        if args.suite == "v7_aw_frozen_challenge":
+            return [
+                REMOTE_PYTHON_APPWORLD, "-Bu", FROZEN_CHALLENGE_AW,
+                "--worker", probe,
+                "--split", "test_challenge",
+                "--run-tag", args.run_tag,
+                "--transport", transport,
+                "--model", model_id,
+                "--embed-model", args.embed_model,
+                "--max-steps", str(args.aw_max_steps),
+                "--max-tokens", str(args.aw_max_tokens),
+                "--overhead-max-tokens", str(args.overhead_max_tokens),
+                "--temperature", str(args.temperature),
+                "--repeats", "1",
+            ]
+        if args.suite in ("v7_aw_exp3a_mb", "v7_aw_exp3a_np", "v7_aw_exp3a"):
+            return [
+                REMOTE_PYTHON_APPWORLD, "-Bu", EXP3A_AW,
+                "--worker", probe,
+                "--split", args.split,
+                "--run-tag", args.run_tag,
+                "--transport", transport,
+                "--model", model_id,
+                "--embed-model", args.embed_model,
+                "--max-steps", str(args.aw_max_steps),
+                "--max-tokens", str(args.aw_max_tokens),
+                "--overhead-max-tokens", str(args.overhead_max_tokens),
+                "--temperature", str(args.temperature),
+                "--repeats", "1",
+            ]
+        if args.suite == "v7_aw_external":
+            ext_extra = ["--src-run-tag", args.src_run_tag] if args.src_run_tag else []
+            return [
+                REMOTE_PYTHON_APPWORLD, "-Bu", EXT_AW,
+                "--worker", probe,
+                "--split", args.split,
+                "--phase", args.phase,
+                "--run-tag", args.run_tag,
+                "--transport", transport,
+                "--model", model_id,
+                "--embed-model", args.embed_model,
+                "--max-steps", str(args.aw_max_steps),
+                "--max-tokens", str(args.aw_max_tokens),
+                "--overhead-max-tokens", str(args.overhead_max_tokens),
+                "--temperature", str(args.temperature),
+                "--repeats", "1",
+                *ext_extra,
+            ]
         if args.suite == "v7_aw_frozen_test":
             return [
                 REMOTE_PYTHON_APPWORLD, "-Bu", FROZEN_TEST_AW,
@@ -695,13 +765,19 @@ def run_summary(run_tag: str, suite: str) -> int:
             summary_script = FROZEN_BASELINES_AW
         elif suite == "v7_aw_frozen_test":
             summary_script = FROZEN_TEST_AW
+        elif suite == "v7_aw_frozen_challenge":
+            summary_script = FROZEN_CHALLENGE_AW
+        elif suite in ("v7_aw_exp3a_mb", "v7_aw_exp3a_np", "v7_aw_exp3a"):
+            summary_script = EXP3A_AW
+        elif suite == "v7_aw_external":
+            summary_script = EXT_AW
         else:
             summary_script = REMOTE_SUMMARY_V7_AW
         cmd = (
             f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} "
             f"{shlex.quote(REMOTE_PYTHON_APPWORLD)} -B {shlex.quote(summary_script)} --run-tag {shlex.quote(run_tag)}"
         )
-        if suite in ("v7_aw_c8_frozen", "v7_aw_frozen_baselines", "v7_aw_frozen_test"):
+        if suite in ("v7_aw_c8_frozen", "v7_aw_frozen_baselines", "v7_aw_frozen_test", "v7_aw_frozen_challenge", "v7_aw_exp3a_mb", "v7_aw_exp3a_np", "v7_aw_exp3a", "v7_aw_external"):
             cmd += " --summarize-only"
         proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
         return proc.returncode
@@ -736,7 +812,9 @@ def main() -> None:
     parser.add_argument("--embed-model", default="Qwen/Qwen3-Embedding-4B")
     parser.add_argument("--transport", default="auto", choices=("auto", "ssh-bridge", "direct"))
     parser.add_argument("--task-set", default="flipped52", choices=("flipped52", "full134", "full", "smoke4"))
-    parser.add_argument("--split", default="dev", choices=(*C8_SPLITS, "test_normal", "smoke4"))
+    parser.add_argument("--split", default="dev", choices=(*C8_SPLITS, "test_normal", "test_challenge", "smoke4"))
+    parser.add_argument("--phase", default="train_test", choices=("train_test", "test_only"))
+    parser.add_argument("--src-run-tag", default="")
     parser.add_argument("--aw-max-steps", type=int, default=25)
     parser.add_argument("--aw-max-tokens", type=int, default=AW_MAX_TOKENS)
     parser.add_argument("--tau2-domain", default="airline", choices=("airline", "retail"))
@@ -766,6 +844,14 @@ def main() -> None:
         parser.error("train_dev is only supported by the v7_aw_c8_frozen and v7_aw_frozen_baselines suites")
     if args.suite == "v7_aw_frozen_test" and (args.split != "test_normal" or args.repeats not in (0, 1)):
         parser.error("v7_aw_frozen_test requires --split test_normal and a single pass")
+    if args.suite == "v7_aw_frozen_challenge" and (args.split != "test_challenge" or args.repeats not in (0, 1)):
+        parser.error("v7_aw_frozen_challenge requires --split test_challenge and a single pass")
+    if args.suite in ("v7_aw_exp3a_mb", "v7_aw_exp3a_np", "v7_aw_exp3a") and (args.split not in ("test_normal", "dev") or args.repeats not in (0, 1)):
+        parser.error("v7_aw_exp3a suites require --split test_normal or dev and a single pass")
+    if args.suite == "v7_aw_external" and (args.split not in ("test_normal", "test_challenge") or args.repeats not in (0, 1)):
+        parser.error("v7_aw_external requires --split test_normal or test_challenge and a single pass")
+    if args.suite == "v7_aw_external" and args.phase == "test_only" and not args.src_run_tag:
+        parser.error("v7_aw_external with --phase test_only requires --src-run-tag")
     if args.suite == "v7_aw_frozen_baselines" and (args.split not in C8_SPLITS or args.repeats not in (0, 1)):
         parser.error("v7_aw_frozen_baselines requires dev or train_dev and a single pass")
     if args.c8_diff_threshold is not None and args.suite != "v7_appworld":
