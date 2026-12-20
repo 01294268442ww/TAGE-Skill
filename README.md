@@ -240,6 +240,19 @@ python3 scripts/launch_colab_probes.py \
   --max-workers 4 --run-tag "$TAU2_RUN_TAG"
 ```
 
+### Verified `airline` `train_test` Results (`train=30 -> frozen test=20`)
+
+Full summary: [results/tau2_airline_traintest.md](results/tau2_airline_traintest.md) (`colab_v8_tau2_airline_traintest_20261220_r1`, `err = 0`, frozen `test` state invariant).
+
+| Arm | Train SR (30) | Test SR (20) | `#Turns` (te) | `#Calls` (tr/te) | `test_Mtok` | `pair_cos (>=0.7)` | `quar (fk/idle; sk/mk)` | `anc / r_ref` |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| `v8_t2_base` | 60.0% (18/30) | 40.0% (8/20) | 14.55 | 21.9 / 23.6 | 2.24 | - | - | 0 / - |
+| `v8_t2_openloop` | 60.0% (18/30) | **60.0% (12/20)** | 12.90 | 23.0 / 20.6 | 2.18 | 0.601 (14.1%) | 24 (17/7; 19/5) | 30 / 0.681 |
+| `v8_t2_tage` (Mode A) | **70.0% (21/30)** | 50.0% (10/20) | 14.60 | 52.0 / 23.4 | 2.56 | 0.686 (46.3%) | 15 (9/6; 13/2) | 5 / 0.950 |
+| `v8_t2_mode_b` (Mode B) | **70.0% (21/30)** | 40.0% (8/20) | 13.90 | 40.6 / 22.6 | 2.45 | 0.704 (53.2%) | 22 (21/1; 19/3) | 5 / 0.950 |
+
+Exact McNemar contrasts on `test` (`N=20`): `tage` vs `base` (`+10.0 pp, p=0.6875`), `tage` vs `openloop` (`-10.0 pp, p=0.6875`), `tage` vs `mode_b` (`+10.0 pp, p=0.6875`), `mode_b` vs `openloop` (`-20.0 pp, p=0.2188`). Forensic check confirmed C8 anchor starvation on `airline`: the first 5 train tasks succeeded 5/5 on all arms (`r_ref=0.950`), and tasks 6–30 had `0/25` zero-disagreement episodes for both TAGE arms (`anc=5`), whereas `openloop` ran no probes and admitted `30/30` anchors (`r_ref=0.681`).
+
 ## Module 1: AppWorld Frozen `test_normal=168` Evaluator (Zero Retraining)
 
 `scripts/run_v7_frozen_test.py` (`--suite v7_aw_frozen_test`) mounts all five
@@ -256,3 +269,24 @@ python3 scripts/launch_colab_probes.py \
   --aw-max-steps 25 --aw-max-tokens 1024 --overhead-max-tokens 1024 \
   --max-workers 5 --run-tag "$TEST168_RUN_TAG"
 ```
+
+### Verified Frozen `test_normal=168` Results
+
+Full summary: [results/appworld_frozen_test168.md](results/appworld_frozen_test168.md) (`colab_v7_aw_frozen_test168_20261220_r1`, `err = 0`, all 4 `train=90` checkpoint SHA-256s unchanged).
+
+| Arm | TGC (SR) | SGC (scenarios) | `#Steps` | `#Calls (tr/te)` | `test_Mtok` | `pair_cos (>=0.7)` | `active` | `quar (fk/idle; sk/mk)` | `dev_skill%` | `test_skill%` | `from_fail%` |
+|---|---:|---:|---:|---:|---:|---|---:|---|---:|---:|---:|
+| `v7_aw_ft_base` | 47/168 (27.98%) | 5/56 (8.93%) | 22.05 | 0.0/22.0 | 15.40 | - | - | - | - | - | - |
+| `v7_aw_ft_noprune` | 54/168 (32.14%) | 9/56 (16.07%) | 21.86 | 22.6/21.9 | 19.33 | 0.672 (36.0%) | 185 | 0 (0/0; 0/0) | 29.8% | 15.6% | 84.4% |
+| `v7_aw_ft_openloop` | 49/168 (29.17%) | 7/56 (12.50%) | 21.79 | 21.9/21.8 | 19.13 | 0.578 (19.5%) | 140 | 63 (42/21; 23/40) | 32.7% | 32.3% | 67.7% |
+| **`v7_aw_ft_mode_a`** | **61/168 (36.31%)** | 10/56 (17.86%) | 20.84 | 59.4/20.8 | 18.42 | 0.537 (10.2%) | 129 | 65 (23/42; 15/50) | 41.4% | 41.2% | 58.8% |
+| **`v7_aw_ft_mode_b`** | **69/168 (41.07%)** | **13/56 (23.21%)** | **20.72** | 51.4/20.7 | 18.03 | 0.539 (6.2%) | 125 | 73 (54/19; 17/56) | **50.7%** | **53.4%** | 46.6% |
+
+Paired exact McNemar contrasts (`N=168`, 56 scenarios):
+- `Mode B (0.0)` vs `Base`: `+13.10 pp` (`+30/-8`, `p=0.000472`, scenario W/T/L `15/41/0`, LOSO `[+11.52, +13.33]`)
+- `Mode B (0.0)` vs `OpenLoop-Prune`: `+11.90 pp` (`+30/-10`, `p=0.002221`, scenario W/T/L `17/35/4`, LOSO `[+10.91, +13.33]`)
+- `Mode B (0.0)` vs `Flat-NoPrune`: `+8.93 pp` (`+24/-9`, `p=0.013531`, scenario W/T/L `16/34/6`, LOSO `[+7.27, +9.70]`)
+- `Mode B (0.0)` vs `Mode A (0.0)`: `+4.76 pp` (`+22/-14`, `p=0.242985`, scenario W/T/L `13/35/8`, LOSO `[+3.03, +6.06]`)
+- `Mode A (0.0)` vs `Base`: `+8.33 pp` (`+24/-10`, `p=0.024307`, scenario W/T/L `18/32/6`, LOSO `[+7.27, +9.70]`)
+- `Mode A (0.0)` vs `OpenLoop-Prune`: `+7.14 pp` (`+27/-15`, `p=0.088430`, scenario W/T/L `19/28/9`, LOSO `[+6.06, +9.09]`)
+- `Mode A (0.0)` vs `Flat-NoPrune`: `+4.17 pp` (`+19/-12`, `p=0.281042`, scenario W/T/L `11/39/6`, LOSO `[+3.03, +4.85]`)
