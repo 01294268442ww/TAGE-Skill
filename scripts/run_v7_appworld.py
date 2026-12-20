@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,7 @@ sys.path.insert(0, "/root/ww/skill_evolution")
 sys.path.insert(0, "/root/ww/hyperskill_probes")
 sys.path.insert(0, "/root/ww/HyperSkill")
 
+import appworld_c8 as c8
 from appworld import AppWorld
 from appworld.task import Task, load_task_ids
 from causal_retriever import DEFAULT_RUN_DIR, RetrievalResult, _format_memory
@@ -49,6 +51,7 @@ except Exception:
     HyperSkillProvider = None
 
 WORLD_SEED = 100
+RUNS_ROOT = Path("/root/ww/hyperskill_probes/runs")
 
 V7_AW_WORKERS: dict[str, dict[str, Any]] = {
     "v7_aw_base": {"arm": "v7_aw_base", "use_memory": False, "openloop": False, "force_mode": None},
@@ -484,17 +487,35 @@ def _run_aw_episode(
     return row, step_recs
 
 
+def _check_run_config(out_dir: Path, config: dict[str, Any], existing: bool) -> None:
+    """Do not mix model, split, budget, source, or gate changes on resume."""
+    path = out_dir / "run_config.json"
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        changed = sorted(k for k in set(saved) | set(config) if saved.get(k) != config.get(k))
+        if changed:
+            raise RuntimeError(f"Resume configuration mismatch: {changed}. Use a new run tag.")
+    elif existing:
+        raise RuntimeError("Cannot verify a legacy run without run_config.json. Use a new run tag.")
+    else:
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(config, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Phase 1 AppWorld online TAGE-Skill v2 runner")
-    parser.add_argument("--worker", required=True, choices=tuple(V7_AW_WORKERS.keys()))
-    parser.add_argument("--split", default="dev", choices=("dev", "test_normal", "smoke4"))
+    parser.add_argument("--worker", required=True, choices=(*V7_AW_WORKERS, *c8.C8_WORKERS))
+    parser.add_argument("--split", default="dev", choices=(*c8.C8_SPLITS, "test_normal", "smoke4"))
     parser.add_argument("--run-tag", required=True)
     parser.add_argument("--transport", default="stdio", choices=("stdio", "direct", "mock"))
     parser.add_argument("--base-url", default="")
     parser.add_argument("--model", default="")
     parser.add_argument("--embed-model", default="Qwen/Qwen3-Embedding-4B")
     parser.add_argument("--max-steps", type=int, default=25)
-    parser.add_argument("--max-tokens", type=int, default=1024)
+    parser.add_argument("--max-tokens", type=int, default=c8.AW_MAX_TOKENS)
+    parser.add_argument("--c8-diff-threshold", type=c8.threshold, default=None,
+                        help="Maximum fraction of differing actions for anchor admission (default 0)")
     parser.add_argument("--overhead-max-tokens", type=int, default=1024)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--repeats", type=int, default=1)
@@ -503,29 +524,73 @@ def main() -> None:
     parser.add_argument("--tage-mode", default="auto", choices=("auto", "logprob", "blackbox"))
     parser.add_argument("--disable-thinking", action="store_true")
     args = parser.parse_args()
+    if args.transport == "mock" and not args.model:
+        args.model = "mock-appworld"
 
-    cfg = V7_AW_WORKERS[args.worker]
-    arm = str(cfg["arm"])
-    use_memory = bool(cfg["use_memory"])
-    openloop_mode = bool(cfg["openloop"])
-    eff_tage_mode = str(cfg["force_mode"] or args.tage_mode)
-
-    out_dir = Path("/root/ww/hyperskill_probes/runs") / args.run_tag / args.worker
+    if args.split == "train_dev" and args.worker not in c8.C8_WORKERS:
+        parser.error("train_dev is reserved for the four C8 workers")
+    if args.worker in c8.C8_WORKERS:
+        if args.split not in c8.C8_SPLITS:
+            parser.error("C8 sensitivity workers only accept dev or train_dev")
+        if args.tage_mode == "blackbox":
+            parser.error("C8 sensitivity workers require logprob attribution")
+        expected = c8.C8_WORKERS[args.worker]
+        if args.c8_diff_threshold not in (None, expected):
+            parser.error("C8 worker and threshold disagree")
+        args.c8_diff_threshold = expected
+        cfg = dict(V7_AW_WORKERS["v7_aw_tage"], arm=args.worker, force_mode="logprob")
+    else:
+        cfg = V7_AW_WORKERS[args.worker]
+        if args.c8_diff_threshold is None:
+            args.c8_diff_threshold = 0.0
+        if args.c8_diff_threshold and (not cfg["use_memory"] or cfg["openloop"]):
+            parser.error("A nonzero threshold requires a TAGE worker")
+    if args.repeats != 1:
+        parser.error("AppWorld uses one pass per run tag")
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", args.run_tag):
+        parser.error("Expected a single run directory name")
+    out_dir = RUNS_ROOT / args.run_tag / args.worker
     out_dir.mkdir(parents=True, exist_ok=True)
-    world_root = out_dir / "aw_worlds"
-    lock_file = (out_dir / ".worker.lock").open("a")
-    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (out_dir / ".worker.lock").open("a") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _run_locked(args, cfg, out_dir)
 
-    task_ids = _select_aw_task_ids(args.split)
-    arm_path = out_dir / f"{arm}__r1.jsonl"
-    ledger_path = out_dir / "tage_ledger.json"
-    existing = load_existing_rows(arm_path)
-    if [r["task_id"] for r in existing] != task_ids[: len(existing)]:
-        raise RuntimeError(f"Resume task order mismatch in {arm_path}")
 
+def _run_locked(args: argparse.Namespace, cfg: dict, out_dir: Path) -> None:
+    arm = str(cfg["arm"])
+    eff_tage_mode = str(cfg["force_mode"] or args.tage_mode)
     ep_max_steps = min(args.max_steps, 3) if args.transport == "mock" else args.max_steps
+    warm = args.split == "train_dev"
+    if warm:
+        phases = c8.train_dev_tasks(_select_aw_task_ids("train"), _select_aw_task_ids("dev"),
+                                    args.transport == "mock")
+        task_ids = phases["train"] + phases["dev"]
+    else:
+        task_ids = _select_aw_task_ids(args.split)
+        phases = {args.split: task_ids}
+        if args.worker in c8.C8_WORKERS and (len(task_ids) != 57 or len(set(task_ids)) != 57):
+            raise RuntimeError("Expected the 57 unique AppWorld dev tasks")
+    # All configuration fields are explicitly selected. No endpoint or API key is stored.
+    config = dict(
+        worker=args.worker, arm=arm, split=args.split, n_tasks=len(task_ids),
+        order_sha256=c8.order_hash(task_ids),
+        model=args.model, embed_model=args.embed_model, max_steps=ep_max_steps,
+        max_tokens=args.max_tokens, overhead_max_tokens=args.overhead_max_tokens,
+        temperature=args.temperature, disable_thinking=args.disable_thinking,
+        world_seed=WORLD_SEED, top_k=args.top_k, dedup_threshold=0.90, max_stage2_steps=1,
+        transport=args.transport, tage_mode=eff_tage_mode, c8_diff_threshold=args.c8_diff_threshold,
+        source_sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (
+            Path(__file__), Path(sys.modules[TageLedger.__module__].__file__),
+        )},
+    )
+    if warm:
+        config.update(phase_counts={k: len(v) for k, v in phases.items()},
+                      phase_order_sha256={k: c8.order_hash(v) for k, v in phases.items()},
+                      dev_policy="online_after_evaluation")
+        for path in (Path(c8.__file__), Path(sys.modules[OnlineFlatStore.__module__].__file__)):
+            config["source_sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    _check_run_config(out_dir, config, any(p.name != ".worker.lock" for p in out_dir.iterdir()))
     transport = make_tage_transport(args, bench="appworld")
-    overhead = OverheadModelAdapter(transport, overhead_max_tokens=args.overhead_max_tokens)
     scorer = TageScorer(
         transport=transport,
         model_id=args.model or "mock-appworld",
@@ -534,17 +599,67 @@ def main() -> None:
         greedy_max_tokens=args.max_tokens,
     )
 
+    try:
+        train_rows = []
+        for phase, ids in phases.items():
+            folder = out_dir / phase if warm else out_dir
+            _run_phase(args, cfg, config, folder, phase, ids, train_rows, transport, scorer)
+            if warm and phase == "train":
+                train_rows = load_existing_rows(folder / f"{arm}__r1.jsonl")
+                c8.check_phase(folder, config, ids, train_rows, 0)
+                if 0 < args.stop_after <= len(ids):
+                    break
+    finally:
+        if hasattr(transport, "close"):
+            transport.close()
+    print(f"[{args.worker}] DONE -> {out_dir}", flush=True)
+
+
+def _run_phase(args: argparse.Namespace, cfg: dict, config: dict, out_dir: Path,
+               phase: str, task_ids: list[str], train_rows: list[dict],
+               transport: Any, scorer: TageScorer) -> None:
+    arm = cfg["arm"]
+    use_memory = cfg["use_memory"]
+    openloop_mode = cfg["openloop"]
+    ep_max_steps = config["max_steps"]
+    world_root = out_dir / "aw_worlds"
+    arm_path = out_dir / f"{arm}__r1.jsonl"
+    ledger_path = out_dir / "tage_ledger.json"
+    existing = load_existing_rows(arm_path)
+    offset = len(train_rows)
+    parent_hash = None
+    if args.split == "train_dev":
+        if phase == "train" and len(existing) < len(task_ids) and (out_dir.parent / "dev").exists():
+            raise ValueError("Dev state exists without complete train history")
+        if phase == "dev":
+            parent_hash = c8.handoff(out_dir.parent, config, train_rows, create=True)
+            initial_hash = existing[0]["initial_state_sha256"] if existing else c8.state_hash(out_dir)
+            if initial_hash != parent_hash:
+                raise ValueError("Dev initial state differs from train")
+        c8.check_phase(out_dir, config, task_ids, existing, offset)
+    elif [r["task_id"] for r in existing] != task_ids[:len(existing)]:
+        raise RuntimeError(f"Resume task order mismatch in {arm_path}")
+
+    expected_ep = offset + len(existing)
     flat_store = None
     ledger = None
     if use_memory:
         flat_store = AppWorldOnlineFlatStore(
-            out_dir / "flat_store", embed_fn=transport.embed_texts, dedup_threshold=0.90, top_k=args.top_k
+            out_dir / "flat_store", embed_fn=transport.embed_texts, dedup_threshold=config["dedup_threshold"], top_k=args.top_k
         )
-        ledger = TageLedger.load(ledger_path) if ledger_path.is_file() else TageLedger()
-        if flat_store.episode_count != len(existing) or ledger.episode_count != len(existing):
+        ledger = (TageLedger.load(ledger_path) if ledger_path.is_file()
+                  else TageLedger(c8_diff_threshold=args.c8_diff_threshold))
+        if ledger.c8_diff_threshold != args.c8_diff_threshold:
+            raise RuntimeError("Ledger C8 threshold differs from requested configuration")
+        if flat_store.episode_count != expected_ep or ledger.episode_count != expected_ep:
             raise RuntimeError(
-                f"{args.worker} resume desync: jsonl={len(existing)} store={flat_store.episode_count} ledger={ledger.episode_count}"
+                f"{args.worker} resume desync: expected={expected_ep} store={flat_store.episode_count} ledger={ledger.episode_count}"
             )
+
+    limit = len(task_ids) if args.stop_after <= 0 else min(len(task_ids), args.stop_after - offset)
+    if len(existing) >= limit:
+        return
+    overhead = OverheadModelAdapter(transport, overhead_max_tokens=args.overhead_max_tokens)
 
     if not use_memory:
         resolved_mode = "none"
@@ -554,16 +669,17 @@ def main() -> None:
         resolved_mode = scorer.probe_logprob_capability()
 
     print(
-        f"[{args.worker}] arm={arm} split={args.split}({len(task_ids)}) use_memory={use_memory} "
-        f"openloop={openloop_mode} tage_mode={resolved_mode} resume_from={len(existing)} "
-        f"max_steps={ep_max_steps} max_tokens={args.max_tokens} transport={args.transport}",
+        f"[{args.worker}] arm={arm} split={phase}({len(task_ids)}) use_memory={use_memory} "
+        f"openloop={openloop_mode} tage_mode={resolved_mode} resume_from={len(existing)} offset={offset} "
+        f"max_steps={ep_max_steps} max_tokens={args.max_tokens} transport={args.transport} "
+        f"c8_diff_threshold={args.c8_diff_threshold}",
         flush=True,
     )
 
-    limit = len(task_ids) if args.stop_after <= 0 else min(len(task_ids), args.stop_after)
     try:
-        for pos in range(len(existing), limit):
-            tid = task_ids[pos]
+        for i in range(len(existing), limit):
+            pos = offset + i  # global index for retrieval, creation, credit, quarantine and C8
+            tid = task_ids[i]
             overhead.reset_overhead()
             transport.reset_embed_counter()
 
@@ -643,7 +759,7 @@ def main() -> None:
                         bench="appworld",
                         reward=1.0 if row["correct"] else 0.0,
                         r_ref=r_ref_pre,
-                        max_stage2_steps=1,
+                        max_stage2_steps=config["max_stage2_steps"],
                         include_naive_and_bb=False,
                     )
                 node_meta_map = {str(n["id"]): n for n in chosen_nodes}
@@ -653,6 +769,7 @@ def main() -> None:
                     reward=1.0 if row["correct"] else 0.0,
                     qvec=qvec,
                     ep_idx=pos,
+                    n_steps=int(row["steps"]),
                     n_diff_steps=int(tage_diag["n_diff_steps"]),
                     n_probed_steps=int(tage_diag["n_probed_steps"]),
                     openloop_mode=openloop_mode,
@@ -685,6 +802,9 @@ def main() -> None:
                     tage_probed_steps=int(tage_diag["n_probed_steps"]),
                     tage_r_ref=ledger_res["r_ref"],
                     tage_anchor_added=ledger_res["anchor_added"],
+                    c8_diff_rate=ledger_res["c8_diff_rate"],
+                    tage_skip_reason=next((d["skip_reason"] for d in tage_diag.get("step_details", [])
+                                           if "skip_reason" in d), None),
                     tage_n_anchors=ledger_res["n_anchors"],
                     quarantined_id=ledger_res["quarantined_id"],
                     quarantine_reason=ledger_res["quarantine_reason"],
@@ -704,7 +824,8 @@ def main() -> None:
                 )
 
             # Drop bulky prompt/output text from jsonl after ingest (keep compact trace metadata)
-            row_to_save = dict(row)
+            row_to_save = dict(row, max_tokens=args.max_tokens, max_steps=ep_max_steps,
+                               c8_diff_threshold=args.c8_diff_threshold)
             row_to_save["action_events"] = [
                 {
                     "step": a["step"],
@@ -716,20 +837,20 @@ def main() -> None:
                 }
                 for a in row["action_events"]
             ]
+            if args.split == "train_dev":
+                row_to_save.update(split=phase, split_idx=i, state_sha256=c8.state_hash(out_dir))
+                if parent_hash is not None and i == 0:
+                    row_to_save["initial_state_sha256"] = parent_hash
             append_jsonl(arm_path, row_to_save)
-            if (pos + 1) == limit or (pos + 1) % 5 == 0 or pos == 0:
+            if (i + 1) == limit or (i + 1) % 5 == 0 or i == 0:
                 print(
-                    f"[{args.worker}] {pos+1}/{len(task_ids)} {tid} ok={row['correct']} "
+                    f"[{args.worker}] {phase} {i+1}/{len(task_ids)} {tid} ok={row['correct']} "
                     f"steps={row['steps']} calls={row['total_llm_calls']} "
                     f"diff={row['tage_diff_steps']}/{row['steps']} q={row['quarantined_id']}",
                     flush=True,
                 )
     finally:
         shutil.rmtree(world_root, ignore_errors=True)
-        if hasattr(transport, "close"):
-            transport.close()
-        lock_file.close()
-    print(f"[{args.worker}] DONE -> {out_dir}", flush=True)
 
 
 if __name__ == "__main__":

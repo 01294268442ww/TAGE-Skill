@@ -663,7 +663,8 @@ class TageScorer:
                         "friction": d["friction"],
                         "dM_tot": d["dM_tot"],
                         "d_at_tot": d["d_at_tot"],
-                        "skipped_low_margin": True,
+                        "skipped_low_margin": d["dM_tot"] is not None,
+                        "skip_reason": "missing_logprob" if d["dM_tot"] is None else "low_margin",
                         "nodes": [],
                     })
                     continue
@@ -770,6 +771,7 @@ class TageLedger:
         knn_j: int = 10,
         knn_w0: float = 3.0,
         cold_start_eps: int = 5,
+        c8_diff_threshold: float = 0.0,
     ):
         self.u_init = float(u_init)
         self.eta_pos = float(eta_pos)
@@ -782,6 +784,9 @@ class TageLedger:
         self.knn_j = int(knn_j)
         self.knn_w0 = float(knn_w0)
         self.cold_start_eps = int(cold_start_eps)
+        self.c8_diff_threshold = float(c8_diff_threshold)
+        if not 0.0 <= self.c8_diff_threshold <= 1.0:
+            raise ValueError("c8_diff_threshold must be in [0, 1]")
 
         self.entries: dict[str, dict[str, Any]] = {}
         self.anchor_qvecs: list[list[float]] = []
@@ -848,7 +853,14 @@ class TageLedger:
         openloop_mode: bool = False,
         disable_c8_anchor: bool = False,
         node_meta_map: dict[str, dict[str, Any]] | None = None,
+        n_steps: int | None = None,
     ) -> dict[str, Any]:
+        # Older callers omit the denominator and retain strict agreement.
+        if n_steps is not None and (n_steps <= 0 or not 0 <= n_diff_steps <= n_steps):
+            raise ValueError("C8 requires 0 <= n_diff_steps <= n_steps and n_steps > 0")
+        if self.c8_diff_threshold > 0 and n_steps is None and not disable_c8_anchor:
+            raise ValueError("Nonzero C8 threshold requires n_steps")
+        diff_rate = n_diff_steps / n_steps if n_steps is not None else None
         r_ref = self.estimate_r_ref(qvec)
         rew = float(reward)
         updates: dict[str, dict[str, Any]] = {}
@@ -937,9 +949,10 @@ class TageLedger:
                 "disagree_count": int(q_ent["disagree_count"]),
             })
 
-        # C8: update k-NN difficulty baseline ONLY on agreement episodes or cold start
+        # C8 is applied after credit assignment. The current reward is never its own reference.
         anchor_added = False
-        should_anchor = disable_c8_anchor or (n_diff_steps == 0) or (ep_idx < self.cold_start_eps)
+        allowed = n_diff_steps == 0 if diff_rate is None else diff_rate <= self.c8_diff_threshold
+        should_anchor = disable_c8_anchor or (ep_idx < self.cold_start_eps) or allowed
         if should_anchor and qvec is not None:
             qn = _l2_normalize(np.asarray(qvec, dtype=np.float32))
             self.anchor_qvecs.append(qn.tolist())
@@ -950,6 +963,7 @@ class TageLedger:
         return {
             "r_ref": r_ref,
             "anchor_added": anchor_added,
+            "c8_diff_rate": diff_rate,
             "n_anchors": len(self.anchor_rewards),
             "allow_idle_decay": allow_idle_decay,
             "quarantined_id": quarantined_id,
@@ -976,6 +990,7 @@ class TageLedger:
                 "knn_j": self.knn_j,
                 "knn_w0": self.knn_w0,
                 "cold_start_eps": self.cold_start_eps,
+                "c8_diff_threshold": self.c8_diff_threshold,
             },
             "episode_count": self.episode_count,
             "entries": self.entries,

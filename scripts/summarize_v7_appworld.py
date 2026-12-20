@@ -87,7 +87,10 @@ def main() -> None:
             q_s = "0" if cfg["use_memory"] else "-"
         mtok = sum(int(r.get("total_tokens") or 0) for r in rows) / 1e6
         diff_eps = sum(1 for r in rows if int(r.get("tage_diff_steps") or 0) > 0)
-        skip_low = sum(1 for r in rows if int(r.get("tage_diff_steps") or 0) > 0 and int(r.get("tage_probed_steps") or 0) == 0)
+        skipped = [r for r in rows if r.get("tage_diff_steps") and not r.get("tage_probed_steps")]
+        skip_low = sum(r.get("tage_skip_reason") == "low_margin" for r in skipped)
+        skip_missing = sum(r.get("tage_skip_reason") == "missing_logprob" for r in skipped)
+        skip_unknown = len(skipped) - skip_low - skip_missing
         upd_modes = Counter()
         for r in rows:
             for u in (r.get("tage_updates") or {}).values():
@@ -100,6 +103,8 @@ def main() -> None:
             "mean_ovh_calls": round(ovh_c, 2), "mean_total_calls": round(tot_c, 2),
             "pair_cos": round(_mean(pcs), 4) if pcs else None,
             "quar_total": len(qlog), "diff_eps": diff_eps, "skip_low": skip_low,
+            "skip_missing_logprob": skip_missing, "skip_unknown": skip_unknown,
+            "c8_diff_threshold": rows[0].get("c8_diff_threshold", 0.0),
             "update_modes": dict(upd_modes), "tot_mtok": round(mtok, 3), "errs": errs, "rt": rt,
         }
         md.append(
@@ -127,7 +132,9 @@ def main() -> None:
     for arm, info in payload["arms"].items():
         if arm == "v7_aw_base":
             continue
-        md.append(f"- `{arm}`: `diff_eps={info['diff_eps']}`, `skip_low={info['skip_low']}`, `modes={info['update_modes']}`")
+        md.append(f"- `{arm}`: `diff_eps={info['diff_eps']}`, `skip_low={info['skip_low']}`, "
+                  f"`skip_missing_logprob={info['skip_missing_logprob']}`, `skip_unknown={info['skip_unknown']}`, "
+                  f"`c8_diff_threshold={info['c8_diff_threshold']}`, `modes={info['update_modes']}`")
 
     text = "\n".join(md) + "\n"
     run_dir.mkdir(parents=True, exist_ok=True)

@@ -16,7 +16,7 @@ Disagreement-gated difference-in-differences (DiD) log-odds margin attribution, 
 - `scripts/probe_v6_tage_offline.py`: Stage-1 offline diagnostic probe (ALFWorld + WebShop).
 - `scripts/run_v6_tage_alf.py`: ALFWorld-134 online evolution & ablation runner.
 - `scripts/run_v6_tage_ws.py`: WebShop-100 raw unfiltered acid-test runner.
-- `scripts/run_v7_appworld.py`: Phase 1 AppWorld online runner (`dev` / `test_normal`).
+- `scripts/run_v7_appworld.py`: Phase 1 AppWorld online runner with independent C8 train → dev support.
 - `scripts/summarize_v6.py`, `scripts/summarize_v6_ablation.py`, `scripts/summarize_v7_appworld.py`: Result aggregators reporting `SR` / `TGC` / `SGC`, `#Steps`, `#Calls`, and exact McNemar p-values.
 - `scripts/run_v5_alf_online.py`: Shared `OnlineFlatStore` and transport helpers.
 - `tests/test_v6.py`, `tests/test_v7_appworld.py`: Offline unit, mock, and atomic resume verification tests (0 API calls).
@@ -67,8 +67,136 @@ COLAB_API_KEY="$YOUR_KEY" python3 scripts/launch_colab_probes.py \
   --model Qwen/Qwen4-35B-A3B-FP8 \
   --embed-model Qwen/Qwen3-Embedding-4B \
   --transport ssh-bridge \
-  --split dev \
+  --split dev --aw-max-tokens 1024 \
   --tage-mode logprob \
   --disable-thinking \
   --run-tag colab_v7_aw_dev
+```
+
+### AppWorld dev C8 sensitivity (cold start)
+
+[Verified dev results and paired comparisons](results/appworld_c8_dev.md)
+(`colab_v7_aw_c8_dev_20261220_r1`, one matched pass per threshold).
+
+| Threshold | TGC | SGC | Anchors | Mean calls |
+|---:|---:|---:|---:|---:|
+| 0.0 | 20/57 (35.1%) | 4/19 (21.1%) | 5 | 58.96 |
+| 0.3 | 18/57 (31.6%) | 5/19 (26.3%) | 11 | 58.18 |
+| 0.4 | 23/57 (40.4%) | 3/19 (15.8%) | 35 | 59.05 |
+| 1.0 | 24/57 (42.1%) | 5/19 (26.3%) | 57 | 60.14 |
+
+The strict arm was rerun for this comparison. Threshold 1.0 removes
+anchor filtering while retaining attribution. Its lead over 0.4 is one
+task. A single ordering leaves the ranking uncertain.
+
+Use `--suite v7_aw_c8` for four independent TAGE runs with the same dev order
+and log-probability attribution. After the first five tasks, admit an anchor
+when `n_diff_steps / steps <= threshold`. The denominator includes every actor
+step. Threshold 0 retains strict agreement. Threshold 1 admits all outcomes
+while keeping the attribution and quarantine logic. For a custom threshold,
+use `--c8-diff-threshold` on a TAGE worker or the original `v7_appworld` suite.
+Its default is 0. The original Base and OpenLoop definitions are unchanged.
+
+Install `appworld_c8.py` and `summarize_v7_c8.py` beside the remote runner along
+with the updated `tage_core.py` and `run_v7_appworld.py`. Set `COLAB_API_KEY`
+in the launch environment if the service requires it. Use a new run tag for
+each configuration. The following run requires both model services.
+
+```bash
+python3 scripts/launch_colab_probes.py \
+  --suite v7_aw_c8 --split dev --transport ssh-bridge \
+  --base-url "$VLLM_BASE_URL" \
+  --model Qwen/Qwen4-35B-A3B-FP8 --embed-model Qwen/Qwen3-Embedding-4B \
+  --tage-mode logprob --disable-thinking --temperature 0 \
+  --aw-max-steps 25 --aw-max-tokens 1024 --overhead-max-tokens 1024 \
+  --run-tag "$RUN_TAG"
+```
+
+Each worker has a separate flat store, ledger, JSONL, and `run_config.json`.
+Resume with matching settings and the same tag. Legacy directories without
+a configuration record are preserved for analysis. The summary checks all
+four arms against the 57 dev IDs and writes `v7_aw_c8_sensitivity.md` and
+`v7_aw_c8_sensitivity.json` in the remote run directory. The diagnostic
+`--dry-run` path uses seven dev tasks per worker with a mock model and
+does not publish benchmark results. New records distinguish low margins
+from missing log probabilities. Earlier logs only counted unprobed tasks.
+
+### C8 training and frozen dev evaluation
+
+The preceding cold-start result used online updates during dev. The current
+protocol freezes each threshold's memory at the end of train. Only comparisons
+among the four frozen arms hold the evaluation policy fixed. A difference
+from the earlier table combines the change in initialization and the change
+in dev updates.
+
+[Full C8 comparison](results/appworld_c8_frozen_dev.md) for one fixed task order.
+Each group trained on 90 tasks, then evaluated the same 57 dev tasks across
+19 scenarios. All 228 frozen evaluations left the training state unchanged.
+No test split was run.
+
+| C8 threshold | Train anchors | Cold online TGC | Frozen TGC after train | Difference (pp) | Cold online SGC | Frozen SGC |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.0 | 5 | 20/57 (35.09%) | 19/57 (33.33%) | -1.75 | 4/19 | 3/19 |
+| 0.3 | 22 | 18/57 (31.58%) | 14/57 (24.56%) | -7.02 | 5/19 | 2/19 |
+| 0.4 | 48 | 23/57 (40.35%) | 13/57 (22.81%) | -17.54 | 3/19 | 2/19 |
+| 1.0 | 90 | 24/57 (42.11%) | 15/57 (26.32%) | -15.79 | 5/19 | 3/19 |
+
+The original threshold 0 had the highest frozen dev TGC. It solved eight
+tasks that 1.0 missed and missed four that 1.0 solved. Both passed three
+whole scenarios. The difference column subtracts the cold online rate from
+the frozen rate. Each threshold has only one training trajectory, and the
+arms already differed on the first training task before any memory retrieval.
+
+Use the same chat and embedding models and a new tag for a new grid.
+Pass the same tag again to resume. The launcher also routes the previous
+`v7_aw_c8 --split train_dev` combination to this frozen protocol.
+
+```bash
+python3 scripts/launch_colab_probes.py \
+  --suite v7_aw_c8_frozen --split train_dev --transport ssh-bridge \
+  --base-url "$VLLM_BASE_URL" \
+  --model Qwen/Qwen4-35B-A3B-FP8 --embed-model Qwen/Qwen3-Embedding-4B \
+  --tage-mode logprob --disable-thinking --temperature 0 \
+  --aw-max-steps 25 --aw-max-tokens 1024 --overhead-max-tokens 1024 \
+  --max-workers 4 --run-tag "$WARM_RUN_TAG"
+```
+
+1. Each threshold (0, 0.3, 0.4, 1.0) independently evolves an empty store
+   on all 90 train tasks. The original runner is capped at 90. Its legacy
+   run_config.json describes the training invocation and is kept intact.
+2. The separate frozen runner records the effective policy, train log and
+   checkpoint hashes in each worker's `frozen_dev/run_config.json`. To use
+   an existing completed train checkpoint, select `--suite v7_aw_c8_frozen
+   --split dev` with that run tag. Test splits are rejected.
+3. Every dev task starts from the same worker-specific checkpoint.
+   Only active nodes are retrieved. The evaluator never updates memory,
+   computes attribution probes, extracts skills, changes quarantine status
+   or admits new anchors. Each score is used for reporting only. Task indices
+   90 through 146 identify the evaluation rows. Ledger counts remain at 90.
+4. The summary validates the 57 dev tasks across 19 scenarios, replays
+   retrieval and checks state hashes. It writes
+   `v7_aw_c8_frozen_sensitivity.json` under the run tag. No result table is
+   published for the mock transport. To reproduce the legacy cold-start
+   ablation only, keep using the original `--suite v7_aw_c8 --split dev`.
+
+### Frozen dev mechanistic baselines
+
+Use `--suite v7_aw_frozen_baselines` to run four matched controls under the
+same `train=90 -> frozen dev=57` protocol without modifying any protected C8
+source file: `v7_aw_fb_base` (no memory, dev only), `v7_aw_fb_noprune`
+(append-only Q3 flat store, no scoring/quarantine), `v7_aw_fb_openloop`
+(open-loop pruning, `e_i=1`), and `v7_aw_fb_mode_b` (black-box flip, C8
+threshold `0.0`). On completion, `--summarize-only` verifies retrieval replay
+and immutable training hashes, and prints paired exact McNemar contrasts and
+leave-one-scenario-out delta ranges against the completed `v7_aw_c8_000`
+reference checkpoint (`colab_v7_aw_c8_train_dev_20261220_r1` by default).
+
+```bash
+python3 scripts/launch_colab_probes.py \
+  --suite v7_aw_frozen_baselines --split train_dev --transport ssh-bridge \
+  --base-url "$VLLM_BASE_URL" \
+  --model Qwen/Qwen4-35B-A3B-FP8 --embed-model Qwen/Qwen3-Embedding-4B \
+  --disable-thinking --temperature 0 \
+  --aw-max-steps 25 --aw-max-tokens 1024 --overhead-max-tokens 1024 \
+  --max-workers 4 --run-tag "$BASELINES_RUN_TAG"
 ```

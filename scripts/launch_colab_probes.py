@@ -26,6 +26,8 @@ import time
 from typing import Any
 from urllib.parse import urlparse
 
+from appworld_c8 import AW_MAX_TOKENS, C8_MOCK_TASKS, C8_SPLITS, C8_WORKERS, threshold
+
 SERVER = "10.22.81.253"
 REMOTE_PYTHON = "/root/ww/skillos/env/bin/python"
 REMOTE_PYTHON_APPWORLD = "/root/ww/envs/appworld_env/bin/python"
@@ -50,6 +52,10 @@ REMOTE_SUMMARY_V5 = "/root/ww/hyperskill_probes/summarize_v5.py"
 REMOTE_SUMMARY_V6 = "/root/ww/hyperskill_probes/summarize_v6.py"
 REMOTE_SUMMARY_V6_ABLATION = "/root/ww/hyperskill_probes/summarize_v6_ablation.py"
 REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
+REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
+FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
+FROZEN_BASELINES_AW = "/root/ww/hyperskill_probes/run_v7_frozen_baselines.py"
+AW_SUITES = ("v7_appworld", "v7_aw_c8", "v7_aw_c8_frozen", "v7_aw_frozen_baselines")
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -72,6 +78,9 @@ SUITE_PROBES = {
     ),
     "v6": ("v6_alf_tage", "v6_alf_openloop", "v6_ws_q3_r1", "v6_ws_q3_r2", "v6_ws_m12_r1", "v6_ws_m12_r2"),
     "v6_ablation": ("v6_alf_ab_no_c8", "v6_alf_ab_no_idle", "v6_alf_ab_mode_b"),
+    "v7_aw_c8": tuple(C8_WORKERS),
+    "v7_aw_c8_frozen": tuple(C8_WORKERS),
+    "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
     "v7_appworld": ("v7_aw_base", "v7_aw_openloop", "v7_aw_tage", "v7_aw_mode_b"),
 }
 
@@ -361,9 +370,31 @@ def _worker_cmd_parts(
             "--tage-mode", args.tage_mode,
             *shard_args,
         ]
-    if args.suite == "v7_appworld":
+    if args.suite in AW_SUITES:
+        if args.suite == "v7_aw_frozen_baselines":
+            return [
+                REMOTE_PYTHON_APPWORLD, "-Bu", FROZEN_BASELINES_AW,
+                "--worker", probe,
+                "--split", args.split,
+                "--run-tag", args.run_tag,
+                "--transport", transport,
+                "--model", model_id,
+                "--embed-model", args.embed_model,
+                "--max-steps", str(args.aw_max_steps),
+                "--max-tokens", str(args.aw_max_tokens),
+                "--overhead-max-tokens", str(args.overhead_max_tokens),
+                "--temperature", str(args.temperature),
+                "--repeats", "1",
+            ]
+        extra = []
+        if args.suite in ("v7_aw_c8", "v7_aw_c8_frozen"):
+            extra = ["--c8-diff-threshold", str(C8_WORKERS[probe])]
+            if transport == "mock" and args.split == "dev" and args.suite == "v7_aw_c8":
+                extra += ["--stop-after", str(C8_MOCK_TASKS)]
+        elif probe in ("v7_aw_tage", "v7_aw_mode_b") and args.c8_diff_threshold is not None:
+            extra = ["--c8-diff-threshold", str(args.c8_diff_threshold)]
         return [
-            REMOTE_PYTHON_APPWORLD, "-Bu", REMOTE_SCRIPT_V7_AW,
+            REMOTE_PYTHON_APPWORLD, "-Bu", FROZEN_AW if args.suite == "v7_aw_c8_frozen" else REMOTE_SCRIPT_V7_AW,
             "--worker", probe,
             "--split", args.split,
             "--run-tag", args.run_tag,
@@ -376,6 +407,7 @@ def _worker_cmd_parts(
             "--temperature", str(args.temperature),
             "--repeats", "1",
             "--tage-mode", args.tage_mode,
+            *extra,
         ]
     if args.suite in ("v6", "v6_ablation"):
         if probe.startswith("v6_alf_"):
@@ -475,7 +507,7 @@ def run_probe_direct_or_mock(
         remote_args.extend(["--base-url", args.base_url])
     # Pass COLAB_API_KEY via remote env instead of process argv to avoid exposing key in ps output
     env_parts: list[str] = []
-    if args.suite == "v7_appworld":
+    if args.suite in AW_SUITES:
         env_parts.append(f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)}")
     if transport == "direct" and api_key:
         env_parts.append(f"COLAB_API_KEY={shlex.quote(api_key)}")
@@ -529,7 +561,7 @@ def run_probe_ssh_bridge(
     remote_args = _worker_cmd_parts(probe, args, model_id, "stdio")
     if args.disable_thinking:
         remote_args.append("--disable-thinking")
-    env_prefix = f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} " if args.suite == "v7_appworld" else ""
+    env_prefix = f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} " if args.suite in AW_SUITES else ""
     remote_cmd = env_prefix + " ".join(shlex.quote(x) for x in remote_args)
 
     proc = subprocess.Popen(
@@ -600,11 +632,21 @@ def run_summary(run_tag: str, suite: str) -> int:
             text=True,
         )
         return proc.returncode
-    if suite == "v7_appworld":
+    if suite in AW_SUITES:
+        if suite == "v7_aw_c8":
+            summary_script = REMOTE_SUMMARY_C8
+        elif suite == "v7_aw_c8_frozen":
+            summary_script = FROZEN_AW
+        elif suite == "v7_aw_frozen_baselines":
+            summary_script = FROZEN_BASELINES_AW
+        else:
+            summary_script = REMOTE_SUMMARY_V7_AW
         cmd = (
             f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} "
-            f"{shlex.quote(REMOTE_PYTHON_APPWORLD)} {shlex.quote(REMOTE_SUMMARY_V7_AW)} --run-tag {shlex.quote(run_tag)}"
+            f"{shlex.quote(REMOTE_PYTHON_APPWORLD)} -B {shlex.quote(summary_script)} --run-tag {shlex.quote(run_tag)}"
         )
+        if suite in ("v7_aw_c8_frozen", "v7_aw_frozen_baselines"):
+            cmd += " --summarize-only"
         proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
         return proc.returncode
     if suite == "v6_ablation":
@@ -631,16 +673,18 @@ def run_summary(run_tag: str, suite: str) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Launch HyperSkill diagnostic probes in parallel against Colab")
-    parser.add_argument("--suite", default="v1", choices=("v1", "v2", "v3", "v4", "v5", "v6_probe", "v6", "v6_ablation", "v7_appworld"))
+    parser.add_argument("--suite", default="v1", choices=tuple(SUITE_PROBES))
     parser.add_argument("--base-url", default="", help="Colab OpenAI-compatible URL (e.g. https://xxxx.trycloudflare.com/v1)")
     parser.add_argument("--api-key", default="", help="Optional; defaults to $COLAB_API_KEY or interactive getpass")
     parser.add_argument("--model", default="", help="Optional; auto-detected from GET /v1/models if omitted")
     parser.add_argument("--embed-model", default="Qwen/Qwen3-Embedding-4B")
     parser.add_argument("--transport", default="auto", choices=("auto", "ssh-bridge", "direct"))
     parser.add_argument("--task-set", default="flipped52", choices=("flipped52", "full134", "full", "smoke4"))
-    parser.add_argument("--split", default="dev", choices=("dev", "test_normal", "smoke4"))
+    parser.add_argument("--split", default="dev", choices=(*C8_SPLITS, "test_normal", "smoke4"))
     parser.add_argument("--aw-max-steps", type=int, default=25)
-    parser.add_argument("--aw-max-tokens", type=int, default=512)
+    parser.add_argument("--aw-max-tokens", type=int, default=AW_MAX_TOKENS)
+    parser.add_argument("--c8-diff-threshold", type=threshold,
+                        help="Set the TAGE threshold in v7_appworld. v7_aw_c8 uses its fixed grid.")
     parser.add_argument("--repeats", type=int, default=0, help="Repeat passes per arm (defaults: v1/v6_probe->1, v2/v3/v4/v5/v6->2)")
     parser.add_argument("--max-workers", type=int, default=0, help="Defaults to number of workers in suite")
     parser.add_argument("--run-tag", default="")
@@ -654,6 +698,20 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Run all workers in parallel with mock transport (0 API calls)")
     args = parser.parse_args()
 
+    if args.split == "train_dev" and args.suite == "v7_aw_c8":
+        args.suite = "v7_aw_c8_frozen"
+    if args.suite in ("v7_aw_c8_frozen", "v7_aw_frozen_baselines") and args.split == "dev" and not args.run_tag:
+        parser.error("A completed training --run-tag is required for frozen dev")
+    if args.split == "train_dev" and args.suite not in ("v7_aw_c8_frozen", "v7_aw_frozen_baselines"):
+        parser.error("train_dev is only supported by the v7_aw_c8_frozen and v7_aw_frozen_baselines suites")
+    if args.suite == "v7_aw_frozen_baselines" and (args.split not in C8_SPLITS or args.repeats not in (0, 1)):
+        parser.error("v7_aw_frozen_baselines requires dev or train_dev and a single pass")
+    if args.c8_diff_threshold is not None and args.suite != "v7_appworld":
+        parser.error("--c8-diff-threshold is only for v7_appworld")
+    if args.suite in ("v7_aw_c8", "v7_aw_c8_frozen"):
+        if args.split not in C8_SPLITS or args.tage_mode == "blackbox" or args.repeats not in (0, 1):
+            parser.error("v7_aw_c8 requires dev or train_dev, logprob attribution and a single pass")
+        args.tage_mode = "logprob"
     if args.repeats <= 0:
         args.repeats = 2 if args.suite in ("v2", "v3", "v4", "v5", "v6") else 1
     probes = SUITE_PROBES[args.suite]
@@ -662,17 +720,18 @@ def main() -> None:
     if args.max_workers <= 0:
         args.max_workers = len(probes)
 
+    dataset = args.split if args.suite in AW_SUITES else args.task_set
     if not args.run_tag:
         prefix = "dryrun" if args.dry_run else "colab"
-        args.run_tag = f"{prefix}_{args.suite}_{args.task_set}_{time.strftime('%Y%m%d_%H%M%S')}"
+        args.run_tag = f"{prefix}_{args.suite}_{dataset}_{time.strftime('%Y%m%d_%H%M%S')}"
 
     if args.dry_run:
         mode = "mock"
-        model_id = args.model or "mock-alfworld"
+        model_id = args.model or ("mock-appworld" if args.suite in AW_SUITES else "mock-alfworld")
         api_key = ""
         print(
             f"DRY-RUN: suite={args.suite} launching {len(probes)} workers in parallel "
-            f"(task_set={args.task_set}, repeats={args.repeats}, run_tag={args.run_tag})",
+            f"(dataset={dataset}, repeats={args.repeats}, run_tag={args.run_tag})",
             flush=True,
         )
     else:
@@ -683,7 +742,7 @@ def main() -> None:
         if not api_key and sys.stdin.isatty():
             api_key = getpass.getpass("Colab API key (leave empty if none): ")
         model_id = args.model or detect_model_local(args.base_url, api_key)
-        print(f"Authenticated model: {model_id} at {args.base_url}", flush=True)
+        print(f"Selected model: {model_id}", flush=True)
         if args.suite == "v3":
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
         elif args.suite == "v4":
@@ -699,7 +758,7 @@ def main() -> None:
             mode = args.transport
         print(
             f"Selected transport: {mode} | suite={args.suite} | repeats={args.repeats} | "
-            f"run_tag={args.run_tag} | task_set={args.task_set}",
+            f"run_tag={args.run_tag} | dataset={dataset}",
             flush=True,
         )
 
