@@ -31,7 +31,9 @@ from appworld_c8 import AW_MAX_TOKENS, C8_MOCK_TASKS, C8_SPLITS, C8_WORKERS, thr
 SERVER = "10.22.81.253"
 REMOTE_PYTHON = "/root/ww/skillos/env/bin/python"
 REMOTE_PYTHON_APPWORLD = "/root/ww/envs/appworld_env/bin/python"
+REMOTE_PYTHON_TAU2 = "/root/ww/envs/tau2_env/bin/python"
 REMOTE_APPWORLD_ROOT = "/root/ww/appworld_data"
+REMOTE_TAU2_DATA_DIR = "/root/ww/tau2-bench/data"
 REMOTE_SCRIPT = "/root/ww/hyperskill_probes/run_probe.py"
 REMOTE_SCRIPT_V3 = "/root/ww/hyperskill_probes/run_v3.py"
 REMOTE_SCRIPT_V4 = "/root/ww/hyperskill_probes/run_v4_ws.py"
@@ -55,7 +57,9 @@ REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
 REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
 FROZEN_BASELINES_AW = "/root/ww/hyperskill_probes/run_v7_frozen_baselines.py"
+REMOTE_SCRIPT_V8_TAU2 = "/root/ww/hyperskill_probes/run_v8_tau2.py"
 AW_SUITES = ("v7_appworld", "v7_aw_c8", "v7_aw_c8_frozen", "v7_aw_frozen_baselines")
+TAU2_SUITES = ("v8_tau2", "v8_tau2_5w")
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -82,6 +86,8 @@ SUITE_PROBES = {
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
     "v7_appworld": ("v7_aw_base", "v7_aw_openloop", "v7_aw_tage", "v7_aw_mode_b"),
+    "v8_tau2": ("v8_t2_base", "v8_t2_openloop", "v8_t2_tage", "v8_t2_mode_b"),
+    "v8_tau2_5w": ("v8_t2_base", "v8_t2_noprune", "v8_t2_openloop", "v8_t2_tage", "v8_t2_mode_b"),
 }
 
 
@@ -370,6 +376,21 @@ def _worker_cmd_parts(
             "--tage-mode", args.tage_mode,
             *shard_args,
         ]
+    if args.suite in TAU2_SUITES:
+        return [
+            REMOTE_PYTHON_TAU2, "-Bu", REMOTE_SCRIPT_V8_TAU2,
+            "--worker", probe,
+            "--domain", args.tau2_domain,
+            "--split", args.tau2_split,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", str(args.tau2_max_steps),
+            "--max-tokens", str(args.tau2_max_tokens),
+            "--overhead-max-tokens", str(args.overhead_max_tokens),
+            "--temperature", str(args.temperature),
+        ]
     if args.suite in AW_SUITES:
         if args.suite == "v7_aw_frozen_baselines":
             return [
@@ -509,6 +530,9 @@ def run_probe_direct_or_mock(
     env_parts: list[str] = []
     if args.suite in AW_SUITES:
         env_parts.append(f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)}")
+    elif args.suite in TAU2_SUITES:
+        env_parts.append(f"TAU2_DATA_DIR={shlex.quote(REMOTE_TAU2_DATA_DIR)}")
+        env_parts.append("LITELLM_LOCAL_MODEL_COST_MAP=True")
     if transport == "direct" and api_key:
         env_parts.append(f"COLAB_API_KEY={shlex.quote(api_key)}")
     env_prefix = (" ".join(env_parts) + " ") if env_parts else ""
@@ -561,7 +585,12 @@ def run_probe_ssh_bridge(
     remote_args = _worker_cmd_parts(probe, args, model_id, "stdio")
     if args.disable_thinking:
         remote_args.append("--disable-thinking")
-    env_prefix = f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} " if args.suite in AW_SUITES else ""
+    if args.suite in AW_SUITES:
+        env_prefix = f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} "
+    elif args.suite in TAU2_SUITES:
+        env_prefix = f"TAU2_DATA_DIR={shlex.quote(REMOTE_TAU2_DATA_DIR)} LITELLM_LOCAL_MODEL_COST_MAP=True "
+    else:
+        env_prefix = ""
     remote_cmd = env_prefix + " ".join(shlex.quote(x) for x in remote_args)
 
     proc = subprocess.Popen(
@@ -632,6 +661,14 @@ def run_summary(run_tag: str, suite: str) -> int:
             text=True,
         )
         return proc.returncode
+    if suite in TAU2_SUITES:
+        cmd = (
+            f"TAU2_DATA_DIR={shlex.quote(REMOTE_TAU2_DATA_DIR)} LITELLM_LOCAL_MODEL_COST_MAP=True "
+            f"{shlex.quote(REMOTE_PYTHON_TAU2)} -B {shlex.quote(REMOTE_SCRIPT_V8_TAU2)} "
+            f"--run-tag {shlex.quote(run_tag)} --summarize-only"
+        )
+        proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
+        return proc.returncode
     if suite in AW_SUITES:
         if suite == "v7_aw_c8":
             summary_script = REMOTE_SUMMARY_C8
@@ -683,6 +720,10 @@ def main() -> None:
     parser.add_argument("--split", default="dev", choices=(*C8_SPLITS, "test_normal", "smoke4"))
     parser.add_argument("--aw-max-steps", type=int, default=25)
     parser.add_argument("--aw-max-tokens", type=int, default=AW_MAX_TOKENS)
+    parser.add_argument("--tau2-domain", default="airline", choices=("airline", "retail"))
+    parser.add_argument("--tau2-split", default="base", choices=("base", "train_test", "smoke4"))
+    parser.add_argument("--tau2-max-steps", type=int, default=40)
+    parser.add_argument("--tau2-max-tokens", type=int, default=1024)
     parser.add_argument("--c8-diff-threshold", type=threshold,
                         help="Set the TAGE threshold in v7_appworld. v7_aw_c8 uses its fixed grid.")
     parser.add_argument("--repeats", type=int, default=0, help="Repeat passes per arm (defaults: v1/v6_probe->1, v2/v3/v4/v5/v6->2)")
@@ -720,14 +761,20 @@ def main() -> None:
     if args.max_workers <= 0:
         args.max_workers = len(probes)
 
-    dataset = args.split if args.suite in AW_SUITES else args.task_set
+    dataset = (
+        f"{args.tau2_domain}_{args.tau2_split}"
+        if args.suite in TAU2_SUITES
+        else (args.split if args.suite in AW_SUITES else args.task_set)
+    )
     if not args.run_tag:
         prefix = "dryrun" if args.dry_run else "colab"
         args.run_tag = f"{prefix}_{args.suite}_{dataset}_{time.strftime('%Y%m%d_%H%M%S')}"
 
     if args.dry_run:
         mode = "mock"
-        model_id = args.model or ("mock-appworld" if args.suite in AW_SUITES else "mock-alfworld")
+        model_id = args.model or (
+            "mock-tau2" if args.suite in TAU2_SUITES else ("mock-appworld" if args.suite in AW_SUITES else "mock-alfworld")
+        )
         api_key = ""
         print(
             f"DRY-RUN: suite={args.suite} launching {len(probes)} workers in parallel "

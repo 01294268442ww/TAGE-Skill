@@ -212,3 +212,30 @@ python3 scripts/launch_colab_probes.py \
   --aw-max-steps 25 --aw-max-tokens 1024 --overhead-max-tokens 1024 \
   --max-workers 4 --run-tag "$BASELINES_RUN_TAG"
 ```
+
+## Module 3: tau2-bench (`retail=114`, `airline=50`)
+
+Standalone `tau2_env` runner (zero `networkx` / `skill_evolution` dependencies)
+using the official `tau2` `Orchestrator`, `UserSimulator`, `run_simulation`, and
+`evaluate_simulation` stack:
+
+- `scripts/tau2_tage_core.py`: Canonical tool/message parser & semantic
+  `tau2_actions_equal` (transfer summary invariance, policy-tag & ID/price
+  sensitivity, content Jaccard), suffix `prompt_logprobs` DiD scorer, C3/C6/C7/C8
+  ledger, and flat Q3-embedded skill/mistake store.
+- `scripts/run_v8_tau2.py`: Workers `v8_t2_base`, `v8_t2_noprune`,
+  `v8_t2_openloop`, `v8_t2_tage` (Mode A `prompt_logprobs`), and `v8_t2_mode_b`
+  (Mode B black-box flip). Supports `--split base` (online evolution) and
+  `--split train_test` (official split with frozen `test` evaluation).
+- `tests/test_v8_tau2.py`: Offline unit tests and real `airline`/`retail` mock
+  integration tests.
+
+```bash
+python3 scripts/launch_colab_probes.py \
+  --suite v8_tau2 --tau2-domain airline --tau2-split base \
+  --transport ssh-bridge --base-url "$VLLM_BASE_URL" \
+  --model Qwen/Qwen4-35B-A3B-FP8 --embed-model Qwen/Qwen3-Embedding-4B \
+  --disable-thinking --temperature 0 \
+  --tau2-max-steps 40 --tau2-max-tokens 1024 --overhead-max-tokens 1024 \
+  --max-workers 4 --run-tag "$TAU2_RUN_TAG"
+```
