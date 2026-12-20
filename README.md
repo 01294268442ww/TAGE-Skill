@@ -239,3 +239,20 @@ python3 scripts/launch_colab_probes.py \
   --tau2-max-steps 40 --tau2-max-tokens 1024 --overhead-max-tokens 1024 \
   --max-workers 4 --run-tag "$TAU2_RUN_TAG"
 ```
+
+## Module 1: AppWorld Frozen `test_normal=168` Evaluator (Zero Retraining)
+
+`scripts/run_v7_frozen_test.py` (`--suite v7_aw_frozen_test`) mounts all five
+existing arms read-only against the official `test_normal` split (168 tasks /
+56 scenarios × 3, disjoint from `train` and `dev`): `Base`, `Flat-NoPrune`,
+`OpenLoop-Prune`, `TAGE Mode A (0.0)`, and `TAGE Mode B (0.0)`.
+
+```bash
+python3 scripts/launch_colab_probes.py \
+  --suite v7_aw_frozen_test --split test_normal --transport ssh-bridge \
+  --base-url "$VLLM_BASE_URL" \
+  --model Qwen/Qwen4-35B-A3B-FP8 --embed-model Qwen/Qwen3-Embedding-4B \
+  --disable-thinking --temperature 0 \
+  --aw-max-steps 25 --aw-max-tokens 1024 --overhead-max-tokens 1024 \
+  --max-workers 5 --run-tag "$TEST168_RUN_TAG"
+```
