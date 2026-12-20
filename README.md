@@ -181,6 +181,18 @@ python3 scripts/launch_colab_probes.py \
 
 ### Frozen dev mechanistic baselines
 
+Full summary: [results/appworld_frozen_baselines_dev.md](results/appworld_frozen_baselines_dev.md) (`colab_v7_aw_frozen_baselines_20261220_r1`, `err = 0`, 0 dev updates).
+
+| Arm | Train TGC | Frozen Dev TGC (SR) | SGC | `#Steps` | `#Calls (tr/dv)` | `dev_Mtok` | `active` | `quar (fk/idle)` | `dev_skill%` | `from_fail%` |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| `v7_aw_fb_base` | 0/0 | 15/57 (26.32%) | 3/19 (15.79%) | 23.02 | 0.0/23.0 | 5.95 | - | - | - | - |
+| `v7_aw_fb_noprune` | 33/90 | 15/57 (26.32%) | 3/19 (15.79%) | 21.98 | 22.6/22.0 | 6.89 | 185 | 0 (0/0) | 29.8% | 70.2% |
+| `v7_aw_fb_openloop` | 38/90 | 15/57 (26.32%) | 1/19 (5.26%) | 22.19 | 21.9/22.2 | 6.93 | 140 | 63 (42/21) | 32.7% | 67.3% |
+| **`v7_aw_c8_000 (ref)`** | 26/90 | **19/57 (33.33%)** | 3/19 (15.79%) | 21.14 | 59.4/21.1 | 6.22 | 129 | 65 (23/42) | 41.4% | 58.6% |
+| **`v7_aw_fb_mode_b`** | 28/90 | **22/57 (38.60%)** | 3/19 (15.79%) | **20.79** | 51.4/20.8 | 6.65 | 125 | 73 (54/19) | **50.7%** | 49.3% |
+
+Paired exact McNemar contrasts (`N=57`): `Mode B (0.0)` vs `noprune` (`+12.28 pp, +9/-2, p=0.0654`), vs `base` (`+12.28 pp, +11/-4, p=0.1185`), vs `openloop` (`+12.28 pp, +12/-5, p=0.1435`), vs `Mode A (0.0)` (`+5.26 pp, +9/-6, p=0.6072`). Both **Mode A** (`prompt_logprobs` DiD) and **Mode B** (black-box flip) are locked for `test_normal=168` frozen evaluation.
+
 Use `--suite v7_aw_frozen_baselines` to run four matched controls under the
 same `train=90 -> frozen dev=57` protocol without modifying any protected C8
 source file: `v7_aw_fb_base` (no memory, dev only), `v7_aw_fb_noprune`
