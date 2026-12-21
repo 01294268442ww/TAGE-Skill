@@ -290,3 +290,31 @@ Paired exact McNemar contrasts (`N=168`, 56 scenarios):
 - `Mode A (0.0)` vs `Base`: `+8.33 pp` (`+24/-10`, `p=0.024307`, scenario W/T/L `18/32/6`, LOSO `[+7.27, +9.70]`)
 - `Mode A (0.0)` vs `OpenLoop-Prune`: `+7.14 pp` (`+27/-15`, `p=0.088430`, scenario W/T/L `19/28/9`, LOSO `[+6.06, +9.09]`)
 - `Mode A (0.0)` vs `Flat-NoPrune`: `+4.17 pp` (`+19/-12`, `p=0.281042`, scenario W/T/L `11/39/6`, LOSO `[+3.03, +4.85]`)
+
+## P0: Same-Pool Snapshot Pruning (Experiment 3A) & External Baselines (`test_normal=168`)
+
+### Experiment 3A: Same-Pool Snapshot Pruning (`colab_v7_aw_exp3a_test168_20261221_r1`, `err = 0`)
+
+Full summary: [results/appworld_exp3a_pruning_test168.md](results/appworld_exp3a_pruning_test168.md). Holds the exact frozen `train=90` candidate pools fixed and masks entries strictly in memory:
+
+| Arm | Pool | Kept / Dropped | TGC (SR) | SGC | `#Steps` | `Mtok` | `pair_cos (>=0.7)` | `skill%` | `from_fail%` |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|
+| **`v7_aw_ft_mode_b` (ref: TAGE-Selected)** | mode_b | 125 / 73 | **69/168 (41.07%)** | **13/56 (23.21%)** | **20.72** | 18.03 | 0.539 (6.2%) | 53.4% | 46.6% |
+| `exp3a_mb_keepall` | mode_b | 198 / 0 | 53/168 (31.55%) | 8/56 (14.29%) | 21.52 | 18.29 | 0.664 (33.3%) | 19.6% | 80.4% |
+| `exp3a_mb_rand_s42/43/44` (3 seeds) | mode_b | 125 / 73 | 30.95% ± 2.98% | 14.29% ± 1.79% | 21.36–22.04 | 18.09–19.05 | 0.640–0.660 | 16.6–28.3% | 71.7–83.4% |
+| `exp3a_mb_inverted` (only quarantined) | mode_b | 73 / 125 | 50/168 (29.76%) | 6/56 (10.71%) | 21.64 | 18.80 | 0.687 (44.3%) | 12.5% | 87.5% |
+| `v7_aw_ft_noprune` (ref: Keep-All) | noprune | 185 / 0 | 54/168 (32.14%) | 9/56 (16.07%) | 21.86 | 19.33 | 0.672 (36.0%) | 15.6% | 84.4% |
+| `exp3a_np_rand_s42/43/44` (3 seeds) | noprune | 125 / 60 | 32.74% ± 4.12% | 15.48% ± 3.71% | 21.77–22.08 | 18.33–18.89 | 0.627–0.670 | 16.7–20.4% | 79.6–83.3% |
+
+Exact McNemar contrasts vs `v7_aw_ft_mode_b`: `exp3a_mb_keepall` (`+9.52 pp, p=0.011331`), `exp3a_mb_rand_s42` (`+7.14 pp, p=0.096142`), `exp3a_mb_rand_s43` (`+10.12 pp, p=0.007632`), `exp3a_mb_rand_s44` (`+13.10 pp, p=0.000313`), `exp3a_mb_inverted` (`+11.31 pp, p=0.001319`). On the `noprune` pool, random dropping yields no systematic gain vs `v7_aw_ft_noprune` (`p=0.5515 / 0.2962 / 0.4731`).
+
+### External Baselines (`colab_v7_aw_external_test168_20261221_r1`, `err = 0`)
+
+Full summary: [results/appworld_external_test168.md](results/appworld_external_test168.md). `ACE` uses the official `ace-appworld` playbook helpers with empty start and zero ground-truth code; `ReasoningBank` uses append-only Qwen3-Embedding-4B cosine top-8 retrieval.
+
+| Arm | Train TGC | Pool Size | TGC (SR) | SGC | `#Steps` | `#Calls (tr/te)` | `test_Mtok` | `mean_mem_chars` | `pair_cos (>=0.7)` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `v7_aw_ext_ace` (full-playbook, 24K cap) | 44/90 | 214 | **92/168 (54.76%)** | 19/56 (33.93%) | 12.62 | 15.0/12.6 | 24.36 | 24,000 | - |
+| `v7_aw_ext_rb` (append-only top-8, Q3) | 37/90 | 266 | 56/168 (33.33%) | 8/56 (14.29%) | 21.17 | 21.4/21.2 | 19.01 | 4,637 | 0.706 (54.8%) |
+
+Exact McNemar contrasts vs `v7_aw_ft_mode_b` (`69/168, 41.07%, 18.03 Mtok`): vs `v7_aw_ext_rb` (`+7.74 pp, +27/-14, p=0.059584, LOSO [+6.06, +9.70]`); vs `v7_aw_ext_ace` (`-13.69 pp, +17/-40, p=0.003202`). Context-regime caveat: `ACE` injects a 24,000-character full playbook on every Actor step (~35% more test tokens than `Mode B`), and its unbounded `ADD`-only playbook reached the 32K training context window after task 49 (`cur_ok=64/90`, peak playbook 120,416 chars). TAGE targets credit-assigned governance and pruning for compact top-K retrieved skill stores, orthogonal to full-context playbook accumulation.

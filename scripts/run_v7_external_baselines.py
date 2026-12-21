@@ -509,7 +509,9 @@ def _make_overhead_model(transport: Any, max_tokens: int) -> Any:
 
 def _call_overhead_safe(transport: Any, prompt: str, max_tokens: int) -> tuple[str, int, int, int, bool]:
     try:
-        reply, inp, out, rt = transport.complete_with_usage([{"role": "user", "content": prompt}], max_tokens=max_tokens)
+        reply, inp, out, rt = transport.complete_with_usage(
+            [{"role": "user", "content": prompt}], max_tokens_override=max_tokens
+        )
         return str(reply or ""), int(inp), int(out), int(rt), True
     except TypeError:
         reply, inp, out, rt = transport.complete_with_usage([{"role": "user", "content": prompt}])
@@ -586,6 +588,8 @@ def _run_ace_update(
         cur_raw, c_in, c_out, c_rt, cur_ok = _call_overhead_safe(transport, cur_prompt, overhead_max_tokens)
 
     parsed_cur = helpers["extract_json_from_text"](cur_raw, "operations")
+    if parsed_cur is None:
+        parsed_cur = _fallback_extract_json(cur_raw, "operations")
     ops = filter_curator_ops(parsed_cur)
     updated_pb = playbook_text
     new_next_id = next_id
@@ -600,12 +604,17 @@ def _run_ace_update(
         "overhead_input_tokens": r_in + c_in,
         "overhead_output_tokens": r_out + c_out,
         "overhead_reasoning_tokens": r_rt + c_rt,
+        "reflector_out_tokens": r_out,
+        "curator_out_tokens": c_out,
         "reflector_ok": ref_ok,
         "curator_ok": cur_ok and (parsed_cur is not None),
         "ops_applied": len(ops),
         "n_bullets": n_bullets,
         "playbook_chars": len(updated_pb),
     }
+    if not stats["curator_ok"]:
+        stats["curator_fail_preview"] = cur_raw[:240]
+        stats["curator_fail_tail"] = cur_raw[-160:]
     return updated_pb, new_next_id, stats
 
 

@@ -41,6 +41,7 @@ REMOTE_SCRIPT_V5_WS = "/root/ww/hyperskill_probes/run_v5_ws.py"
 REMOTE_SCRIPT_V5_ALF = "/root/ww/hyperskill_probes/run_v5_alf_online.py"
 REMOTE_SCRIPT_V6_PROBE = "/root/ww/hyperskill_probes/probe_v6_tage_offline.py"
 REMOTE_SCRIPT_V6_ALF = "/root/ww/hyperskill_probes/run_v6_tage_alf.py"
+REMOTE_SCRIPT_V6_P1_ALF = "/root/ww/hyperskill_probes/run_v6_p1_alf.py"
 REMOTE_SCRIPT_V6_WS = "/root/ww/hyperskill_probes/run_v6_tage_ws.py"
 REMOTE_SCRIPT_V7_AW = "/root/ww/hyperskill_probes/run_v7_appworld.py"
 REMOTE_RETRIEVER_V3 = "/root/ww/hyperskill_probes/v3_retriever.py"
@@ -53,6 +54,7 @@ REMOTE_SUMMARY_V4 = "/root/ww/hyperskill_probes/summarize_v4.py"
 REMOTE_SUMMARY_V5 = "/root/ww/hyperskill_probes/summarize_v5.py"
 REMOTE_SUMMARY_V6 = "/root/ww/hyperskill_probes/summarize_v6.py"
 REMOTE_SUMMARY_V6_ABLATION = "/root/ww/hyperskill_probes/summarize_v6_ablation.py"
+REMOTE_SUMMARY_V6_P1_ALF = "/root/ww/hyperskill_probes/summarize_v6_p1_alf.py"
 REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
 REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
@@ -75,6 +77,7 @@ AW_SUITES = (
     "v7_aw_external",
 )
 TAU2_SUITES = ("v8_tau2", "v8_tau2_5w")
+V6_P1_ALF_SUITES = ("v6_p1_alf_ab", "v6_p1_alf_ext", "v6_p1_alf_seed2", "v6_p1_alf_seed3")
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -97,6 +100,10 @@ SUITE_PROBES = {
     ),
     "v6": ("v6_alf_tage", "v6_alf_openloop", "v6_ws_q3_r1", "v6_ws_q3_r2", "v6_ws_m12_r1", "v6_ws_m12_r2"),
     "v6_ablation": ("v6_alf_ab_no_c8", "v6_alf_ab_no_idle", "v6_alf_ab_mode_b"),
+    "v6_p1_alf_ab": ("v6_alf_ab_no_margin", "v6_alf_ab_no_asym", "v6_alf_ab_global_decay", "v6_alf_ab_no_cap"),
+    "v6_p1_alf_ext": ("v6_alf_ext_react", "v6_alf_ext_rb", "v6_alf_ext_admem"),
+    "v6_p1_alf_seed2": ("v6_alf_s2_react", "v6_alf_s2_pq3", "v6_alf_s2_openloop", "v6_alf_s2_tage", "v6_alf_s2_mode_b", "v6_alf_s2_rb", "v6_alf_s2_admem"),
+    "v6_p1_alf_seed3": ("v6_alf_s3_react", "v6_alf_s3_pq3", "v6_alf_s3_openloop", "v6_alf_s3_tage", "v6_alf_s3_mode_b"),
     "v7_aw_c8": tuple(C8_WORKERS),
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
@@ -517,6 +524,22 @@ def _worker_cmd_parts(
             "--tage-mode", args.tage_mode,
             *extra,
         ]
+    if args.suite in V6_P1_ALF_SUITES:
+        return [
+            REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_V6_P1_ALF,
+            "--worker", probe,
+            "--task-set", args.task_set,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", "30",
+            "--max-tokens", str(args.max_tokens),
+            "--overhead-max-tokens", str(args.overhead_max_tokens),
+            "--temperature", str(args.temperature),
+            "--repeats", "1",
+            "--tage-mode", args.tage_mode,
+        ]
     if args.suite in ("v6", "v6_ablation"):
         if probe.startswith("v6_alf_"):
             return [
@@ -781,7 +804,9 @@ def run_summary(run_tag: str, suite: str) -> int:
             cmd += " --summarize-only"
         proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
         return proc.returncode
-    if suite == "v6_ablation":
+    if suite in V6_P1_ALF_SUITES:
+        summary_script = REMOTE_SUMMARY_V6_P1_ALF
+    elif suite == "v6_ablation":
         summary_script = REMOTE_SUMMARY_V6_ABLATION
     elif suite == "v6":
         summary_script = REMOTE_SUMMARY_V6
