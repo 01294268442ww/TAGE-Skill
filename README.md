@@ -15,11 +15,13 @@ Disagreement-gated difference-in-differences (DiD) log-odds margin attribution, 
 - `scripts/launch_colab_probes.py`: Parallel SSH stdio-bridge launcher (`gzip` + `Semaphore(12)` + `@BATCH`) for Colab/vLLM OpenAI-compatible endpoints.
 - `scripts/probe_v6_tage_offline.py`: Stage-1 offline diagnostic probe (ALFWorld + WebShop).
 - `scripts/run_v6_tage_alf.py`: ALFWorld-134 online evolution & ablation runner.
-- `scripts/run_v6_tage_ws.py`: WebShop-100 raw unfiltered acid-test runner.
+- `scripts/run_v6_p1_alf.py`, `scripts/summarize_v6_p1_alf.py`: P1 ALFWorld-134 extended ablations (`no_margin`, `no_asym`, `global_decay`, `no_cap`), external baselines (`ReAct`, `ReasoningBank`, `AdMem`), and 3-seed task-order replications.
+- `scripts/run_v6_tage_ws.py`, `scripts/run_v6_p2_ws.py`, `scripts/summarize_v6_p2_ws.py`: WebShop-100 raw unfiltered acid-test & P2 baseline runners.
+- `scripts/run_v6_p2_exp3b.py`, `scripts/summarize_v6_p2_exp3b.py`: P2 Experiment 3B 6-stage sequential forgetting / BWT runner & analyzer on ALFWorld.
 - `scripts/run_v7_appworld.py`: Phase 1 AppWorld online runner with independent C8 train → dev support.
 - `scripts/summarize_v6.py`, `scripts/summarize_v6_ablation.py`, `scripts/summarize_v7_appworld.py`: Result aggregators reporting `SR` / `TGC` / `SGC`, `#Steps`, `#Calls`, and exact McNemar p-values.
 - `scripts/run_v5_alf_online.py`: Shared `OnlineFlatStore` and transport helpers.
-- `tests/test_v6.py`, `tests/test_v7_appworld.py`: Offline unit, mock, and atomic resume verification tests (0 API calls).
+- `tests/test_v6.py`, `tests/test_v6_p1_alf.py`, `tests/test_v6_p2_ws.py`, `tests/test_v6_p2_exp3b.py`, `tests/test_v7_appworld.py`, `tests/test_v8_tau2.py`: Offline unit, mock, and atomic resume verification tests (0 API calls).
 - `results/`: Verified Stage-1 and Stage-2 Markdown summaries.
 
 ## Verified Results (`Qwen/Qwen4-35B-A3B-FP8` + `Qwen/Qwen3-Embedding-4B`)
@@ -318,3 +320,43 @@ Full summary: [results/appworld_external_test168.md](results/appworld_external_t
 | `v7_aw_ext_rb` (append-only top-8, Q3) | 37/90 | 266 | 56/168 (33.33%) | 8/56 (14.29%) | 21.17 | 21.4/21.2 | 19.01 | 4,637 | 0.706 (54.8%) |
 
 Exact McNemar contrasts vs `v7_aw_ft_mode_b` (`69/168, 41.07%, 18.03 Mtok`): vs `v7_aw_ext_rb` (`+7.74 pp, +27/-14, p=0.059584, LOSO [+6.06, +9.70]`); vs `v7_aw_ext_ace` (`-13.69 pp, +17/-40, p=0.003202`). Context-regime caveat: `ACE` injects a 24,000-character full playbook on every Actor step (~35% more test tokens than `Mode B`), and its unbounded `ADD`-only playbook reached the 32K training context window after task 49 (`cur_ok=64/90`, peak playbook 120,416 chars). TAGE targets credit-assigned governance and pruning for compact top-K retrieved skill stores, orthogonal to full-context playbook accumulation.
+
+## P1: AppWorld Frozen `test_challenge=417` & ALFWorld-134 Full Ablations / Multi-Seed
+
+### AppWorld Frozen `test_challenge=417` (`err = 0`, zero retraining)
+
+Full summaries: [results/appworld_frozen_challenge417.md](results/appworld_frozen_challenge417.md) (internal 5 arms) and [results/appworld_external_challenge417.md](results/appworld_external_challenge417.md) (external baselines).
+
+| Arm | TGC (SR) | SGC (139 scenarios) | `#Steps` | `#Calls (tr/te)` | `test_Mtok` | `pair_cos (>=0.7)` | `test_skill%` | `from_fail%` |
+|---|---:|---:|---:|---:|---:|---|---:|---:|
+| `v7_aw_fc_base` (ReAct) | 53/417 (12.71%) | 6/139 (4.32%) | 23.37 | 0.0/23.4 | 44.82 | - | - | - |
+| `v7_aw_fc_noprune` (Pruned-HS) | 58/417 (13.91%) | 8/139 (5.76%) | 23.47 | 22.6/23.5 | 54.17 | 0.664 (36.8%) | 14.5% | 85.5% |
+| `v7_aw_fc_openloop` (Outcome-only) | 65/417 (15.59%) | 5/139 (3.60%) | 23.11 | 21.9/23.1 | 53.69 | 0.601 (23.1%) | 36.8% | 63.2% |
+| **`v7_aw_fc_mode_a` (TAGE Mode A)** | **69/417 (16.55%)** | 7/139 (5.04%) | **22.76** | 59.4/22.8 | **52.48** | 0.568 (14.0%) | 47.3% | 52.7% |
+| **`v7_aw_fc_mode_b` (TAGE Mode B)** | **66/417 (15.83%)** | **10/139 (7.19%)** | 23.28 | 51.4/23.3 | 53.91 | **0.546 (7.8%)** | **55.4%** | **44.6%** |
+| `v7_aw_ext_rb` (ReasoningBank, top-8 Q3) | 72/417 (17.27%) | 8/139 (5.76%) | 22.65 | 21.4/22.6 | 55.55 | 0.708 (56.0%) | - | - |
+| `v7_aw_ext_ace` (ACE, 24K full-playbook) | 99/417 (23.74%) | 12/139 (8.63%) | 18.45 | 15.0/18.4 | 92.81 | - | - | - |
+
+Internal paired exact McNemar contrasts (`N=417`): `Mode A` vs `Base` (`+3.84 pp, +32/-16, p=0.029305, LOSO [+3.38, +4.11]`), `Mode A` vs `Flat-NoPrune` (`+2.64 pp, p=0.1849`), `Mode B` vs `Base` (`+3.12 pp, p=0.1112`, highest internal SGC `10/139 = 7.19%`). `ACE` achieves 23.74% under 24K full-playbook injection at `92.81 Mtok` (`1.77×` `Mode A`'s `52.48 Mtok`).
+
+### ALFWorld-134 Full C1–C8 Ablations & Multi-Seed Task-Order Summary (`err = 0`)
+
+Full summary: [results/alfworld_p1_summary.md](results/alfworld_p1_summary.md) (`colab_v6_p1_alf_20261221_r1`).
+
+- **Seed-1 Complete Component Ablations (all 7 drop vs Full TAGE `89.5% (120/134)`, 5/7 `p < 0.05`)**:
+  - `w/o Margin (no_margin, C1)`: **79.8%** (`-9.7 pp, +2/-15, p=0.00235`)
+  - `w/o Exposure Decay (no_idle, C6)`: **80.6%** (`-9.0 pp, p=0.0075`)
+  - `Global Time Decay (global_decay, C6)`: **81.3%** (`quar=130`, `-8.2 pp, +3/-14, p=0.01273`)
+  - `w/o Asym (no_asym, C3)`: **81.3%** (`-8.2 pp, +4/-15, p=0.01921`)
+  - `w/o LOO (openloop_prune, C2)`: **82.8%** (`-6.7 pp, p=0.0352`)
+  - `w/o C8 (no_c8, C8)`: **83.6%** (`-6.0 pp, p=0.0963`)
+  - `Mode B (black-box)`: **84.3%** (`-5.2 pp, p=0.1671`)
+  - `w/o Cap (no_cap, C7)`: **85.8%** (`-3.7 pp, +2/-7, p=0.1797`)
+- **Multi-Seed Task-Order Summary (`order_seed = 0, 42, 123`)**:
+  - `ReAct` (3 seeds): **77.86% ± 3.11%** (`75.4% / 76.9% / 81.3%`)
+  - `Outcome-only (OpenLoop)` (3 seeds): **81.59% ± 1.14%** (`82.8% / 80.6% / 81.3%`)
+  - `Pruned-HS (Q3)` (3 seeds): **83.83% ± 1.14%** (`85.1% / 83.6% / 82.8%`)
+  - `TAGE Mode A` (3 seeds): **84.58% ± 4.37%** (`89.5% / 82.8% / 81.3%`)
+  - `TAGE Mode B` (3 seeds): **85.33% ± 3.11%** (`84.3% / 82.8% / 88.8%`)
+  - `AdMem (Noisy-OR)` (2 seeds): **87.69% ± 2.64%** (`85.8% / 89.5%`)
+  - `ReasoningBank` (2 seeds): **89.55% ± 2.11%** (`88.1% / 91.0%`)

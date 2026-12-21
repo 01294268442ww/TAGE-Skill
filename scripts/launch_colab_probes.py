@@ -42,6 +42,8 @@ REMOTE_SCRIPT_V5_ALF = "/root/ww/hyperskill_probes/run_v5_alf_online.py"
 REMOTE_SCRIPT_V6_PROBE = "/root/ww/hyperskill_probes/probe_v6_tage_offline.py"
 REMOTE_SCRIPT_V6_ALF = "/root/ww/hyperskill_probes/run_v6_tage_alf.py"
 REMOTE_SCRIPT_V6_P1_ALF = "/root/ww/hyperskill_probes/run_v6_p1_alf.py"
+REMOTE_SCRIPT_V6_P2_WS = "/root/ww/hyperskill_probes/run_v6_p2_ws.py"
+REMOTE_SCRIPT_V6_P2_EXP3B = "/root/ww/hyperskill_probes/run_v6_p2_exp3b.py"
 REMOTE_SCRIPT_V6_WS = "/root/ww/hyperskill_probes/run_v6_tage_ws.py"
 REMOTE_SCRIPT_V7_AW = "/root/ww/hyperskill_probes/run_v7_appworld.py"
 REMOTE_RETRIEVER_V3 = "/root/ww/hyperskill_probes/v3_retriever.py"
@@ -55,6 +57,8 @@ REMOTE_SUMMARY_V5 = "/root/ww/hyperskill_probes/summarize_v5.py"
 REMOTE_SUMMARY_V6 = "/root/ww/hyperskill_probes/summarize_v6.py"
 REMOTE_SUMMARY_V6_ABLATION = "/root/ww/hyperskill_probes/summarize_v6_ablation.py"
 REMOTE_SUMMARY_V6_P1_ALF = "/root/ww/hyperskill_probes/summarize_v6_p1_alf.py"
+REMOTE_SUMMARY_V6_P2_WS = "/root/ww/hyperskill_probes/summarize_v6_p2_ws.py"
+REMOTE_SUMMARY_V6_P2_EXP3B = "/root/ww/hyperskill_probes/summarize_v6_p2_exp3b.py"
 REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
 REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
@@ -76,8 +80,10 @@ AW_SUITES = (
     "v7_aw_exp3a",
     "v7_aw_external",
 )
-TAU2_SUITES = ("v8_tau2", "v8_tau2_5w")
+TAU2_SUITES = ("v8_tau2", "v8_tau2_5w", "v8_tau2_tage2w")
 V6_P1_ALF_SUITES = ("v6_p1_alf_ab", "v6_p1_alf_ext", "v6_p1_alf_seed2", "v6_p1_alf_seed3")
+V6_P2_WS_SUITES = ("v6_p2_ws",)
+V6_P2_EXP3B_SUITES = ("v6_p2_exp3b",)
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -104,6 +110,8 @@ SUITE_PROBES = {
     "v6_p1_alf_ext": ("v6_alf_ext_react", "v6_alf_ext_rb", "v6_alf_ext_admem"),
     "v6_p1_alf_seed2": ("v6_alf_s2_react", "v6_alf_s2_pq3", "v6_alf_s2_openloop", "v6_alf_s2_tage", "v6_alf_s2_mode_b", "v6_alf_s2_rb", "v6_alf_s2_admem"),
     "v6_p1_alf_seed3": ("v6_alf_s3_react", "v6_alf_s3_pq3", "v6_alf_s3_openloop", "v6_alf_s3_tage", "v6_alf_s3_mode_b"),
+    "v6_p2_ws": ("v6_ws_p2_react", "v6_ws_p2_pq3", "v6_ws_p2_openloop", "v6_ws_p2_mode_b", "v6_ws_p2_rb", "v6_ws_p2_admem"),
+    "v6_p2_exp3b": ("exp3b_react", "exp3b_pq3", "exp3b_openloop", "exp3b_admem", "exp3b_tage", "exp3b_mode_b"),
     "v7_aw_c8": tuple(C8_WORKERS),
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
@@ -119,6 +127,7 @@ SUITE_PROBES = {
     "v7_appworld": ("v7_aw_base", "v7_aw_openloop", "v7_aw_tage", "v7_aw_mode_b"),
     "v8_tau2": ("v8_t2_base", "v8_t2_openloop", "v8_t2_tage", "v8_t2_mode_b"),
     "v8_tau2_5w": ("v8_t2_base", "v8_t2_noprune", "v8_t2_openloop", "v8_t2_tage", "v8_t2_mode_b"),
+    "v8_tau2_tage2w": ("v8_t2_tage", "v8_t2_mode_b"),
 }
 
 
@@ -408,6 +417,7 @@ def _worker_cmd_parts(
             *shard_args,
         ]
     if args.suite in TAU2_SUITES:
+        c8_extra = ["--c8-diff-threshold", str(args.c8_diff_threshold)] if args.c8_diff_threshold is not None else []
         return [
             REMOTE_PYTHON_TAU2, "-Bu", REMOTE_SCRIPT_V8_TAU2,
             "--worker", probe,
@@ -421,6 +431,7 @@ def _worker_cmd_parts(
             "--max-tokens", str(args.tau2_max_tokens),
             "--overhead-max-tokens", str(args.overhead_max_tokens),
             "--temperature", str(args.temperature),
+            *c8_extra,
         ]
     if args.suite in AW_SUITES:
         if args.suite == "v7_aw_frozen_challenge":
@@ -523,6 +534,37 @@ def _worker_cmd_parts(
             "--repeats", "1",
             "--tage-mode", args.tage_mode,
             *extra,
+        ]
+    if args.suite in V6_P2_WS_SUITES:
+        return [
+            REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_V6_P2_WS,
+            "--worker", probe,
+            "--task-set", args.task_set,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", "15",
+            "--max-tokens", str(args.ws_max_tokens),
+            "--overhead-max-tokens", str(args.overhead_max_tokens),
+            "--temperature", str(args.temperature),
+            "--repeats", str(args.repeats),
+            "--tage-mode", args.tage_mode,
+        ]
+    if args.suite in V6_P2_EXP3B_SUITES:
+        return [
+            REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_V6_P2_EXP3B,
+            "--worker", probe,
+            "--task-set", args.task_set,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", "30",
+            "--max-tokens", str(args.max_tokens),
+            "--overhead-max-tokens", str(args.overhead_max_tokens),
+            "--temperature", str(args.temperature),
+            "--tage-mode", args.tage_mode,
         ]
     if args.suite in V6_P1_ALF_SUITES:
         return [
@@ -804,7 +846,11 @@ def run_summary(run_tag: str, suite: str) -> int:
             cmd += " --summarize-only"
         proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
         return proc.returncode
-    if suite in V6_P1_ALF_SUITES:
+    if suite in V6_P2_WS_SUITES:
+        summary_script = REMOTE_SUMMARY_V6_P2_WS
+    elif suite in V6_P2_EXP3B_SUITES:
+        summary_script = REMOTE_SUMMARY_V6_P2_EXP3B
+    elif suite in V6_P1_ALF_SUITES:
         summary_script = REMOTE_SUMMARY_V6_P1_ALF
     elif suite == "v6_ablation":
         summary_script = REMOTE_SUMMARY_V6_ABLATION
@@ -879,14 +925,14 @@ def main() -> None:
         parser.error("v7_aw_external with --phase test_only requires --src-run-tag")
     if args.suite == "v7_aw_frozen_baselines" and (args.split not in C8_SPLITS or args.repeats not in (0, 1)):
         parser.error("v7_aw_frozen_baselines requires dev or train_dev and a single pass")
-    if args.c8_diff_threshold is not None and args.suite != "v7_appworld":
-        parser.error("--c8-diff-threshold is only for v7_appworld")
+    if args.c8_diff_threshold is not None and args.suite != "v7_appworld" and args.suite not in TAU2_SUITES:
+        parser.error("--c8-diff-threshold is only for v7_appworld and v8_tau2 suites")
     if args.suite in ("v7_aw_c8", "v7_aw_c8_frozen"):
         if args.split not in C8_SPLITS or args.tage_mode == "blackbox" or args.repeats not in (0, 1):
             parser.error("v7_aw_c8 requires dev or train_dev, logprob attribution and a single pass")
         args.tage_mode = "logprob"
     if args.repeats <= 0:
-        args.repeats = 2 if args.suite in ("v2", "v3", "v4", "v5", "v6") else 1
+        args.repeats = 2 if args.suite in ("v2", "v3", "v4", "v5", "v6", "v6_p2_ws") else 1
     probes = SUITE_PROBES[args.suite]
     if args.suite == "v6" and args.repeats == 1:
         probes = tuple(p for p in probes if not p.endswith("_r2"))
@@ -924,9 +970,9 @@ def main() -> None:
         print(f"Selected model: {model_id}", flush=True)
         if args.suite == "v3":
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
-        elif args.suite == "v4":
+        elif args.suite in ("v4", "v6_p2_ws"):
             prepare_ws_q3_embeddings(args.base_url, api_key, args.embed_model)
-        elif args.suite == "v6_ablation":
+        elif args.suite in ("v6_ablation", "v6_p2_exp3b"):
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
         elif args.suite in ("v5", "v6", "v6_probe"):
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
