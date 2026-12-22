@@ -51,6 +51,7 @@ REMOTE_SCRIPT_P02_EVAL = "/root/ww/hyperskill_probes/run_p02_aw_eval.py"
 REMOTE_SCRIPT_P11_PREP = "/root/ww/hyperskill_probes/build_p11_alf_interventions.py"
 REMOTE_SCRIPT_P11_EVAL = "/root/ww/hyperskill_probes/run_p11_alf_eval.py"
 REMOTE_SCRIPT_P13_AUDIT = "/root/ww/hyperskill_probes/run_p13_alf_audit.py"
+REMOTE_SCRIPT_RB2X2 = "/root/ww/hyperskill_probes/run_rb2x2_alf_exp3b.py"
 REMOTE_SCRIPT_V6_WS = "/root/ww/hyperskill_probes/run_v6_tage_ws.py"
 REMOTE_SCRIPT_V7_AW = "/root/ww/hyperskill_probes/run_v7_appworld.py"
 REMOTE_RETRIEVER_V3 = "/root/ww/hyperskill_probes/v3_retriever.py"
@@ -70,6 +71,7 @@ REMOTE_SUMMARY_P01 = "/root/ww/hyperskill_probes/analyze_p01_alf.py"
 REMOTE_SUMMARY_P02 = "/root/ww/hyperskill_probes/analyze_p02_aw.py"
 REMOTE_SUMMARY_P11 = "/root/ww/hyperskill_probes/analyze_p11_alf.py"
 REMOTE_SUMMARY_P13 = "/root/ww/hyperskill_probes/analyze_p13_alf.py"
+REMOTE_SUMMARY_RB2X2 = "/root/ww/hyperskill_probes/analyze_rb2x2_alf_exp3b.py"
 REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
 REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
@@ -99,6 +101,7 @@ P01_SUITES = ("p01_alf_audit", "p01_alf_smoke", "p01_alf_eval")
 P02_SUITES = ("p02_aw_audit", "p02_aw_smoke", "p02_aw_eval")
 P11_SUITES = ("p11_alf_prep", "p11_alf_smoke", "p11_alf_eval")
 P13_SUITES = ("p13_alf_offline", "p13_alf_smoke", "p13_alf_probe")
+RB2X2_SUITES = ("rb2x2_alf_exp3b",)
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -139,6 +142,7 @@ SUITE_PROBES = {
     "p13_alf_offline": ("p13_audit",),
     "p13_alf_smoke": ("p13_audit",),
     "p13_alf_probe": ("p13_audit",),
+    "rb2x2_alf_exp3b": ("rb2x2_g0_orig", "rb2x2_g1_write", "rb2x2_g2_gov", "rb2x2_g3_full"),
     "v7_aw_c8": tuple(C8_WORKERS),
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
@@ -641,6 +645,21 @@ def _worker_cmd_parts(
             "--temperature", str(args.temperature),
             *smoke_extra,
         ]
+    if args.suite in RB2X2_SUITES:
+        return [
+            REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_RB2X2,
+            "--worker", probe,
+            "--task-set", args.task_set,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", "30",
+            "--max-tokens", str(args.max_tokens),
+            "--overhead-max-tokens", str(args.overhead_max_tokens),
+            "--temperature", str(args.temperature),
+            "--eval-stages", args.eval_stages,
+        ]
     if args.suite in P13_SUITES:
         mode_str = "offline" if args.suite == "p13_alf_offline" else ("smoke" if args.suite == "p13_alf_smoke" else "probe")
         return [
@@ -985,6 +1004,10 @@ def run_summary(run_tag: str, suite: str) -> int:
         cmd = f"{shlex.quote(REMOTE_PYTHON)} {shlex.quote(REMOTE_SUMMARY_P11)} --run-tag {shlex.quote(run_tag)}{smoke_flag}"
         proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
         return proc.returncode
+    if suite in RB2X2_SUITES:
+        cmd = f"{shlex.quote(REMOTE_PYTHON)} {shlex.quote(REMOTE_SUMMARY_RB2X2)} --run-tag {shlex.quote(run_tag)}"
+        proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
+        return proc.returncode
     if suite in P13_SUITES:
         smoke_flag = " --smoke" if suite == "p13_alf_smoke" else ""
         cmd = f"{shlex.quote(REMOTE_PYTHON)} {shlex.quote(REMOTE_SUMMARY_P13)} --run-tag {shlex.quote(run_tag)}{smoke_flag}"
@@ -1053,6 +1076,7 @@ def main() -> None:
     parser.add_argument("--tage-mode", default="auto", choices=("auto", "logprob", "blackbox"))
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--p02-only-mechanism", default="both", choices=("both", "E", "V"))
+    parser.add_argument("--eval-stages", default="4,5,6", help="Comma-separated eval stages for rb2x2_alf_exp3b (default: 4,5,6)")
     parser.add_argument("--disable-thinking", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="Run all workers in parallel with mock transport (0 API calls)")
     args = parser.parse_args()
@@ -1122,7 +1146,7 @@ def main() -> None:
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
         elif args.suite in ("v4", "v6_p2_ws"):
             prepare_ws_q3_embeddings(args.base_url, api_key, args.embed_model)
-        elif args.suite in ("v6_ablation", "v6_p2_exp3b"):
+        elif args.suite in ("v6_ablation", "v6_p2_exp3b", "rb2x2_alf_exp3b"):
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
         elif args.suite in ("v5", "v6", "v6_probe"):
             prepare_q3_embeddings(args.base_url, api_key, args.embed_model)
