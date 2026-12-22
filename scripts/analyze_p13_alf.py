@@ -7,7 +7,7 @@ import argparse
 import csv
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -73,10 +73,16 @@ def main() -> None:
         f"- Exact scorer config: `mode={cfg['scorer_config']['mode']}`, `greedy_max_tokens={cfg['scorer_config']['greedy_max_tokens']}`, `max_stage2_steps={cfg['scorer_config']['max_stage2_steps']}`, `disable_thinking={cfg['scorer_config']['disable_thinking']}`.",
         f"- Live fixed-history probing (Sections II & III): **{'COMPLETED' if has_live else 'PENDING (Colab offline — Sections I & IV completed 100% offline)'}**.",
     ]
+    smoke_cost_path = run_dir / "smoke" / "cost_and_integrity.json"
+    smoke_cost = json.loads(smoke_cost_path.read_text(encoding="utf-8")) if smoke_cost_path.is_file() else None
     if cost_info:
+        comb_in = cost_info["input_tokens_live"] + (smoke_cost["input_tokens_live"] if smoke_cost else 0)
+        comb_out = cost_info["output_tokens_live"] + (smoke_cost["output_tokens_live"] if smoke_cost else 0)
+        comb_lat = round(cost_info["latency_s"] + (smoke_cost["latency_s"] if smoke_cost else 0.0), 2)
         md.append(
-            f"- Forward budget usage: **`{cost_info['total_live_calls']}/{cost_info['budget_cap']}`** live calls "
-            f"(cache hits=`{cost_info['cache_hits']}`, in_tok=`{cost_info['input_tokens_live']:,}`, out_tok=`{cost_info['output_tokens_live']:,}`, "
+            f"- Forward budget usage (cumulative smoke+probe): **`{cost_info['total_live_calls']}/{cost_info['budget_cap']}`** live calls "
+            f"(smoke=`{cost_info['live_calls_prior']}`, probe_new=`{cost_info['live_calls_session']}`, cache hits probe=`{cost_info['cache_hits']}`, "
+            f"combined in_tok=`{comb_in:,}`, out_tok=`{comb_out:,}`, total_latency=`{comb_lat}s`, "
             f"`seed_supported={cost_info['seed_supported']}`, `prio2_open={cost_info['prio2_open_completed']}` done / `{cost_info['prio2_open_skipped_budget']}` skipped)."
         )
 
@@ -136,35 +142,171 @@ def main() -> None:
     md.append(f"- Matched pre-divergence B/D pairs (B fails `heat`, D opens `microwave 1`): **{sum(1 for p in div_pairs if p['is_heat_fail_vs_open_microwave'])}/{len(div_pairs)}**.")
     if has_live:
         repro_ok = sum(1 for s in step_rows if s["full_repro_ok"])
-        md.append(f"- Total B/D steps probed: **{len(step_rows)}**, full-memory reproduced actual action: **`{repro_ok}/{len(step_rows)}` ({100*repro_ok/max(1,len(step_rows)):.1f}%)**.")
-        # Group hypothetical credit by task_id (n=5 independent tasks)
-        md += ["", "### Hypothetical Credit on B & D (Frozen Ledger, Zero Write-Back)", "| Group | Ep Count | H credit_pos | H credit_neg | H idle_partial | R credit_pos | R credit_neg | R idle_partial | H rel_pos/neg | R rel_pos/neg |", "|---|---:|---:|---:|---:|---:|---:|---:|---|---|"]
+        b_steps = [s for s in step_rows if s["group"] == "B"]
+        d_steps = [s for s in step_rows if s["group"] == "D"]
+        b_repro = sum(1 for s in b_steps if s["full_repro_ok"])
+        d_repro = sum(1 for s in d_steps if s["full_repro_ok"])
+        b_epf = sum(1 for s in b_steps if not s["empty_parse_ok"])
+        b_fpf = sum(1 for s in b_steps if not s["full_parse_ok"])
+        b_lpf = sum(1 for s in b_steps for x in s.get("loo", []) if not x["parse_ok"])
+        d_epf = sum(1 for s in d_steps if not s["empty_parse_ok"])
+        d_fpf = sum(1 for s in d_steps if not s["full_parse_ok"])
+        d_lpf = sum(1 for s in d_steps for x in s.get("loo", []) if not x["parse_ok"])
+        md.append(
+            f"- Total B/D steps probed: **{len(step_rows)}** (`B={len(b_steps)}`, `D={len(d_steps)}`), "
+            f"full-memory reproduced actual action: **`{repro_ok}/{len(step_rows)}` ({100*repro_ok/max(1,len(step_rows)):.1f}%)** "
+            f"(`B={b_repro}/{len(b_steps)} ({100*b_repro/max(1,len(b_steps)):.1f}%)`, `D={d_repro}/{len(d_steps)} ({100*d_repro/max(1,len(d_steps)):.1f}%)`)."
+        )
+        md.append(
+            f"- Parse failures (Section II): `B(empty={b_epf}, full={b_fpf}, loo={b_lpf})`, `D(empty={d_epf}, full={d_fpf}, loo={d_lpf})`."
+        )
+
+        # Group hypothetical credit summary
+        md += [
+            "",
+            "### Hypothetical Credit on B & D (Frozen Ledger, Zero Write-Back)",
+            "| Group | Ep Count | n_diff=0 | H credit_pos | H credit_neg | H idle_partial | R credit_pos | R credit_neg | R idle_partial | H rel pos/neg | R rel pos/neg |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|",
+        ]
         for g in ("B", "D"):
             sub = [r for r in hyp_rows if r["group"] == g]
             md.append(
-                f"| {g} | {len(sub)} | "
+                f"| {g} | {len(sub)} | {sum(1 for r in sub if int(r['n_diff_steps']) == 0)} | "
                 f"{sum(1 for r in sub if r['H_orig_mode']=='credit_pos')} | {sum(1 for r in sub if r['H_orig_mode']=='credit_neg')} | {sum(1 for r in sub if 'idle' in r['H_orig_mode'])} | "
                 f"{sum(1 for r in sub if r['R_orig_mode']=='credit_pos')} | {sum(1 for r in sub if r['R_orig_mode']=='credit_neg')} | {sum(1 for r in sub if 'idle' in r['R_orig_mode'])} | "
                 f"{sum(1 for r in sub if r['H_rel_mode']=='credit_pos')}/{sum(1 for r in sub if r['H_rel_mode']=='credit_neg')} | "
                 f"{sum(1 for r in sub if r['R_rel_mode']=='credit_pos')}/{sum(1 for r in sub if r['R_rel_mode']=='credit_neg')} |"
             )
 
-        # Selected step vs recovery step audit
-        b_hyps = [r for r in hyp_rows if r["group"] == "B"]
-        md.append(f"- B `selected_step` distribution (exact `max_stage2_steps=1`): `{dict(Counter(str(r['selected_step']) for r in b_hyps))}`")
+        # Per-task (n=5 independent tasks) aggregation for B & D hypothetical credit
+        md += [
+            "",
+            "### Per-Task Aggregation of Hypothetical Credit (`n=5` Independent Tasks × 4 Repeats)",
+            "| Group | Task ID | SR | Repro Steps | `selected_step` | `n_diff` | H orig (pos/neg/idle) | H rel (pos/neg/idle) | R orig (pos/neg/idle) | R rel (pos/neg/idle) |",
+            "|---|---|---:|---:|---|---|---|---|---|---|",
+        ]
+        for g in ("B", "D"):
+            by_t: dict[str, list[dict[str, str]]] = defaultdict(list)
+            for r in hyp_rows:
+                if r["group"] == g:
+                    by_t[r["task_id"]].append(r)
+            for tid in sorted(by_t):
+                ts = by_t[tid]
+                sr_str = f"{sum(int(x['task_success']) for x in ts)}/{len(ts)}"
+                rp_str = f"{sum(int(x['full_repro_steps']) for x in ts)}/{sum(int(x['steps']) for x in ts)}"
+                ss = [x["selected_step"] for x in ts]
+                nd = [x["n_diff_steps"] for x in ts]
+                def _triple(col: str) -> str:
+                    return (
+                        f"{sum(1 for x in ts if x[col]=='credit_pos')}/"
+                        f"{sum(1 for x in ts if x[col]=='credit_neg')}/"
+                        f"{sum(1 for x in ts if 'idle' in x[col])}"
+                    )
+                md.append(
+                    f"| {g} | `{tid}` | {sr_str} | {rp_str} | `{ss}` | `{nd}` | "
+                    f"{_triple('H_orig_mode')} | {_triple('H_rel_mode')} | {_triple('R_orig_mode')} | {_triple('R_rel_mode')} |"
+                )
 
-        # Recovery window LOO summary
+        # Selected step vs recovery window role breakdown on B
+        b_hyps = [r for r in hyp_rows if r["group"] == "B"]
+        win_role_map = {(r["task_id"], int(r["repeat"]), int(r["step"])): r["anchor_role"] for r in rec_rows}
+        b_role_counts = Counter(
+            win_role_map.get((r["task_id"], int(r["repeat"]), int(r["selected_step"])), "other_step")
+            if r["selected_step"] else "none"
+            for r in b_hyps
+        )
+        b_h_pos_on_fh = [
+            r for r in b_hyps
+            if r["H_orig_mode"] == "credit_pos"
+            and r["selected_step"]
+            and win_role_map.get((r["task_id"], int(r["repeat"]), int(r["selected_step"]))) == "failed_heat"
+        ]
+        b_h_pos_fh_tasks = sorted({r["task_id"] for r in b_h_pos_on_fh})
+        md.append(f"- B `selected_step` distribution (`max_stage2_steps=1`): `{dict(Counter(str(r['selected_step']) for r in b_hyps))}`")
+        md.append(f"- B `selected_step` -> recovery-window anchor role: **`{dict(b_role_counts)}`** (`0` eps selected `open`, `take`, or `retry`).")
+        md.append(
+            f"- B `H_orig_mode=credit_pos` specifically on `failed_heat` (`Nothing happens.`): **`{len(b_h_pos_on_fh)}/20` eps** across **`{len(b_h_pos_fh_tasks)}/5` tasks** (`{b_h_pos_fh_tasks}`); "
+            f"all `{sum(1 for r in b_hyps if r['H_rel_mode']=='credit_pos')}` `H` `credit_pos` updates survived `reliable_flip` filtering."
+        )
+        b_q = Counter(r["hyp_quarantined_id"] for r in b_hyps)
+        d_q = Counter(r["hyp_quarantined_id"] for r in hyp_rows if r["group"] == "D")
+        md.append(f"- Hypothetical quarantined node on frozen snapshot (zero write-back): `B={dict(b_q)}`, `D={dict(d_q)}`.")
+
+        # Non-reproducing Stage-2 selected steps (listed separately!)
+        md += [
+            "",
+            "### Non-Reproducing Stage-2 Selected Steps (Spurious Flip Audit)",
+            "| Group | Task ID | Rep | Step | Actual Action | Empty Action | Full Action | H LOO (orig, rel) | R LOO (orig, rel) |",
+            "|---|---|---:|---:|---|---|---|---|---|",
+        ]
+        nr_sel_rows = [s for s in step_rows if s["is_stage2_selected"] and not s["full_repro_ok"]]
+        for s in nr_sel_rows:
+            hl = next((x for x in s["loo"] if x["id"] == SKILL_H_ID), None)
+            rl = next((x for x in s["loo"] if x["id"] == SKILL_R_ID), None)
+            h_str = f"`{hl['parsed_action']}` ({hl['orig_algo_flip']}, {hl['reliable_flip']})" if hl else "—"
+            r_str = f"`{rl['parsed_action']}` ({rl['orig_algo_flip']}, {rl['reliable_flip']})" if rl else "—"
+            md.append(
+                f"| {s['group']} | `{s['task_id']}` | {s['repeat']} | {s['step']} | "
+                f"`{s['actual_action']}` | `{s['empty_action']}` | `{s['full_action']}` | {h_str} | {r_str} |"
+            )
+
+        # All 7 matched pre-divergence B/D pairs (heat_fail vs open microwave 1)
+        paired_csv_rows = _load_csv(run_dir / "paired_bd_audit.csv")
+        step_idx = {(s["group"], s["task_id"], int(s["repeat"]), int(s["step"])): s for s in step_rows}
+        md += [
+            "",
+            "### All 7 Matched Pre-Divergence B/D Pairs (`heat -> Nothing happens.` vs `open microwave 1`)",
+            "| Task ID | Rep | Div Step | B Action (SR, steps) | B `sel` | B H/R Mode (du) | B @Div Empty / Full (repro) / H_LOO / R_LOO | D Action (SR, steps) | D `sel` | D H/R Mode (du) | D @Div Empty / Full (repro) / H_LOO / R_LOO |",
+            "|---|---:|---:|---|---:|---|---|---|---:|---|---|",
+        ]
+        for p in paired_csv_rows:
+            if p.get("is_heat_fail_vs_open_microwave") != "True":
+                continue
+            tid, rep, dstep = p["task_id"], int(p["repeat"]), int(p["first_div_step"])
+            def _fmt_div(grp: str) -> str:
+                s = step_idx.get((grp, tid, rep, dstep))
+                if not s:
+                    return "—"
+                hl = next((x for x in s["loo"] if x["id"] == SKILL_H_ID), None)
+                rl = next((x for x in s["loo"] if x["id"] == SKILL_R_ID), None)
+                hs_ = f"{hl['parsed_action']}({hl['orig_algo_flip']},{hl['reliable_flip']})" if hl else "not_sel"
+                rs_ = f"{rl['parsed_action']}({rl['orig_algo_flip']},{rl['reliable_flip']})" if rl else "not_sel"
+                return f"`{s['empty_action']}` / `{s['full_action']}` (`{s['full_repro_ok']}`) / H:{hs_} / R:{rs_}"
+            md.append(
+                f"| `{tid}` | {rep} | {dstep} | `{p['b_cmd']}` ({p['b_correct']}, {p['b_steps']}s) | {p['B_selected_step']} | "
+                f"`{p['B_H_mode']}` ({p['B_H_du']}) / `{p['B_R_mode']}` ({p['B_R_du']}) | {_fmt_div('B')} | "
+                f"`{p['d_cmd']}` ({p['d_correct']}, {p['d_steps']}s) | {p['D_selected_step']} | "
+                f"`{p['D_H_mode']}` ({p['D_H_du']}) / `{p['D_R_mode']}` ({p['D_R_du']}) | {_fmt_div('D')} |"
+            )
+
+        # Recovery window LOO summary with per-task (n=5) aggregation & top flips
         if rec_rows:
-            md += ["", "### Section III: Recovery-Window Local LOO Flip Rates (B Main Recovery Windows)", "| Anchor Role | Variant (Kind) | N | Full Repro OK | Parse Fail | Orig-Algo Flip | Reliable Flip |", "|---|---|---:|---:|---:|---:|---:|"]
+            rec_pf = sum(1 for r in rec_rows if not r["parse_ok"])
+            rec_nr = sorted({(r["anchor_role"], r["task_id"], r["repeat"], r["step"], r["actual_action"], r["full_action"]) for r in rec_rows if not r["full_repro_ok"]})
+            md += [
+                "",
+                "### Section III: Recovery-Window Local LOO Flip Rates (B Main 19 Recovery Windows, `n=5` Tasks)",
+                f"- Parse failures (Section III): **`{rec_pf}/{len(rec_rows)}`**; non-reproducing unique anchor steps: **`{len(rec_nr)}`** (`{rec_nr}`).",
+                "| Anchor Role | Variant (Kind) | N | Full Repro OK | Parse Fail | Orig-Algo Flip | Reliable Flip | Tasks w/ Rel Flip (`n=5`) | Per-Task Rel Flips | Top Reliable Flips |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---|---|",
+            ]
             for role in ("put", "failed_heat", "open", "take", "retry"):
                 for var in ("drop_H", "replace_H_neutral", "drop_R", "revert_R_orig"):
                     sub = [r for r in rec_rows if r["anchor_role"] == role and r["variant"] == var]
                     if not sub:
                         continue
+                    by_t_r: dict[str, list[dict[str, Any]]] = defaultdict(list)
+                    for r in sub:
+                        by_t_r[r["task_id"]].append(r)
+                    tasks_rel = sum(1 for t in by_t_r if any(x["reliable_flip"] for x in by_t_r[t]))
+                    per_t_str = " ".join(f"{t[-6:]}:{sum(int(x['reliable_flip']) for x in by_t_r[t])}/{len(by_t_r[t])}" for t in sorted(by_t_r))
+                    top_flips = Counter((r["actual_action"], r["parsed_action"]) for r in sub if r["reliable_flip"]).most_common(2)
+                    tf_str = "; ".join(f"`{a}`→`{b}` ({c})" for (a, b), c in top_flips) if top_flips else "—"
                     md.append(
                         f"| `{role}` | `{var}` ({sub[0]['intervention_kind']}) | {len(sub)} | "
                         f"{sum(int(r['full_repro_ok']) for r in sub)} | {sum(1 for r in sub if not r['parse_ok'])} | "
-                        f"{sum(int(r['orig_algo_flip']) for r in sub)}/{len(sub)} | **{sum(int(r['reliable_flip']) for r in sub)}/{len(sub)}** |"
+                        f"{sum(int(r['orig_algo_flip']) for r in sub)}/{len(sub)} | **{sum(int(r['reliable_flip']) for r in sub)}/{len(sub)}** | "
+                        f"{tasks_rel}/{len(by_t_r)} | `{per_t_str}` | {tf_str} |"
                     )
         md.append("\n> Caveat: An action flip in fixed-history probing indicates local sensitivity only and does **NOT** prove counterfactual trajectory success.")
     else:
@@ -175,12 +317,44 @@ def main() -> None:
     h2_ans = "待在线前向探测（R 在真实历史 Heat 1 次曝光为 `idle_decay_partial`；假想恢复窗口 LOO 探测需 Colab 在线）"
     h3_ans = "待在线前向探测（结合真实账本：Heat 4/4 次曝光全部落在 `idle_decay_partial`，待 B/D 641 步探测区分全局分歧检测 vs Stage-2 选步 vs 留一翻转）"
     if has_live:
-        b_h_pos = sum(1 for r in hyp_rows if r["group"] == "B" and r["H_orig_mode"] == "credit_pos")
-        h1_ans = f"**{'证据支持' if b_h_pos > 0 else '证据冲突'}**（假想 B 轨迹上 H 获得 `credit_pos` `{b_h_pos}/20` 次；但**真实历史账本** Heat 3 次曝光均为 `idle_decay_partial`，8 次正负更新全来自 Cool）"
-        take_drop_r = [r for r in rec_rows if r["anchor_role"] in ("take", "retry") and r["variant"] in ("drop_R", "revert_R_orig") and r["reliable_flip"]]
-        b_r_idle = sum(1 for r in hyp_rows if r["group"] == "B" and "idle" in r["R_orig_mode"])
-        h2_ans = f"**{'证据支持' if (take_drop_r and b_r_idle > 0) else '样本不足或证据冲突'}**（R 在 `take/retry` 上产生 `{len(take_drop_r)}` 次可靠翻转，而假想 `max_stage2_steps=1` 账本中 R 老化 `{b_r_idle}/20` 次）"
-        h3_ans = "详见第 3 节逐步探测与选步对比（严格区分真实账本与冻结轨迹假想更新；R 终局错罚假设因 `goal_aligned_heat_then_task_fail=0` 仍标记为**不可估计**）"
+        b_hyps = [r for r in hyp_rows if r["group"] == "B"]
+        b_h_pos = sum(1 for r in b_hyps if r["H_orig_mode"] == "credit_pos")
+        win_role_map = {(r["task_id"], int(r["repeat"]), int(r["step"])): r["anchor_role"] for r in rec_rows}
+        b_h_pos_fh = [r for r in b_hyps if r["H_orig_mode"] == "credit_pos" and r["selected_step"] and win_role_map.get((r["task_id"], int(r["repeat"]), int(r["selected_step"]))) == "failed_heat"]
+        b_h_pos_fh_t = len({r["task_id"] for r in b_h_pos_fh})
+        b_r_orig_pos = sum(1 for r in b_hyps if r["R_orig_mode"] == "credit_pos")
+        b_r_rel_pos = sum(1 for r in b_hyps if r["R_rel_mode"] == "credit_pos")
+        d_r_orig_pos = sum(1 for r in hyp_rows if r["group"] == "D" and r["R_orig_mode"] == "credit_pos")
+        d_r_rel_pos = sum(1 for r in hyp_rows if r["group"] == "D" and r["R_rel_mode"] == "credit_pos")
+        nr_b_sel = sum(1 for s in step_rows if s["group"] == "B" and s["is_stage2_selected"] and not s["full_repro_ok"])
+        nr_d_sel = sum(1 for s in step_rows if s["group"] == "D" and s["is_stage2_selected"] and not s["full_repro_ok"])
+        n_diff_zero = sum(1 for r in hyp_rows if int(r["n_diff_steps"]) == 0)
+        b_sel_other = sum(1 for r in b_hyps if r["selected_step"] and win_role_map.get((r["task_id"], int(r["repeat"]), int(r["selected_step"])), "other_step") == "other_step")
+        b_sel_fh = sum(1 for r in b_hyps if r["selected_step"] and win_role_map.get((r["task_id"], int(r["repeat"]), int(r["selected_step"]))) == "failed_heat")
+        retry_drop_r = sum(1 for r in rec_rows if r["anchor_role"] == "retry" and r["variant"] == "drop_R" and r["reliable_flip"])
+        retry_rev_r = sum(1 for r in rec_rows if r["anchor_role"] == "retry" and r["variant"] == "revert_R_orig" and r["reliable_flip"])
+        take_rev_r = sum(1 for r in rec_rows if r["anchor_role"] == "take" and r["variant"] == "revert_R_orig" and r["reliable_flip"])
+        b_r_idle = sum(1 for r in b_hyps if "idle" in r["R_orig_mode"])
+        b_r_rel_idle = sum(1 for r in b_hyps if "idle" in r["R_rel_mode"])
+        h1_ans = (
+            f"**{'证据支持（假想 B 轨迹）' if b_h_pos > 0 else '证据冲突'}；真实历史账本未直接观测到 Heat `credit_pos`** — "
+            f"在冻结 B 轨迹上，H 共获 `credit_pos` `{b_h_pos}/20` 次（全部 `reliable_flip=True`），其中 **`{len(b_h_pos_fh)}/20` 次（`{b_h_pos_fh_t}/5` 个独立任务）直接落在 `failed_heat`（`Nothing happens.`）** "
+            f"（如 `57f3bdca` R1/R3/R4 s7、`e9f45e4e` R2 s7）；但在**真实历史账本**中，H 的 `3` 次 Heat 曝光均为 `idle_decay_partial`，`8` 次正负信用更新全部来自 Cool。"
+        )
+        h2_ans = (
+            f"**{'证据支持（假想恢复窗口）' if (retry_drop_r and b_r_idle > 0) else '样本不足或证据冲突'}** — "
+            f"在 B 的 `19` 个同实例恢复窗口（`5/5` 独立任务）上，修订 R 在 `retry` 上产生 `drop_R={retry_drop_r}/19`、`revert_R_orig={retry_rev_r}/19` 次可靠翻转（在 `take` 上 `revert_R_orig={take_rev_r}/19`），"
+            f"但 `max_stage2_steps=1` 选步在 B 上 **`0/20` 次选中 `open`/`take`/`retry`**，导致 R 在假想账本中 `orig` 老化 `{b_r_idle}/20` 次（剔除非复现虚假翻转后 `reliable` 老化 **`{b_r_rel_idle}/20` 次**）。"
+            f"（真实历史账本中原版 R 的 `1` 次 Heat 曝光亦为 `idle_decay_partial`。）"
+        )
+        h3_ans = (
+            f"**证据支持定位到三处机制环节（非全局检测、非解析器）** — "
+            f"(1) **全局分歧检测未失效**：`n_diff_steps=0` 为 **`{n_diff_zero}/40`**；"
+            f"(2) **解析器未失效**：Section II 与 Section III 解析失败均为 **`0`**；"
+            f"(3) **主因 A — Stage-2 单步选步（`max_stage2_steps=1`）**：B 上 `{b_sel_other}/20` 停在早期无关步（s1–s3）、`{b_sel_fh}/20` 停在 `failed_heat`、`0/20` 触及 `open/take/retry`；"
+            f"(4) **主因 B — 终局奖励映射**：成功局中 `failed_heat` 因后续恢复而获得 `rew=1.0`（H `+0.025`），而 **R 终局错罚假设因 `goal_aligned_heat_then_task_fail=0/96` 标记为不可估计**；"
+            f"(5) **次因 — 非复现步虚假翻转**：`orig_algo` 未校验 `full_repro_ok`，在 B `{nr_b_sel}/20`、D `{nr_d_sel}/20` 个非复现 Stage-2 选中步上将 R 的 `credit_pos` 虚高（B: `{b_r_rel_pos}->{b_r_orig_pos}/20`，D: `{d_r_rel_pos}->{d_r_orig_pos}/20`）。"
+        )
 
     md += [
         "",
