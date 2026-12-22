@@ -48,6 +48,8 @@ REMOTE_SCRIPT_P01_AUDIT = "/root/ww/hyperskill_probes/run_p01_alf_audit_rewrite.
 REMOTE_SCRIPT_P01_EVAL = "/root/ww/hyperskill_probes/run_p01_alf_eval.py"
 REMOTE_SCRIPT_P02_AUDIT = "/root/ww/hyperskill_probes/run_p02_aw_audit_maps.py"
 REMOTE_SCRIPT_P02_EVAL = "/root/ww/hyperskill_probes/run_p02_aw_eval.py"
+REMOTE_SCRIPT_P11_PREP = "/root/ww/hyperskill_probes/build_p11_alf_interventions.py"
+REMOTE_SCRIPT_P11_EVAL = "/root/ww/hyperskill_probes/run_p11_alf_eval.py"
 REMOTE_SCRIPT_V6_WS = "/root/ww/hyperskill_probes/run_v6_tage_ws.py"
 REMOTE_SCRIPT_V7_AW = "/root/ww/hyperskill_probes/run_v7_appworld.py"
 REMOTE_RETRIEVER_V3 = "/root/ww/hyperskill_probes/v3_retriever.py"
@@ -65,6 +67,7 @@ REMOTE_SUMMARY_V6_P2_WS = "/root/ww/hyperskill_probes/summarize_v6_p2_ws.py"
 REMOTE_SUMMARY_V6_P2_EXP3B = "/root/ww/hyperskill_probes/summarize_v6_p2_exp3b.py"
 REMOTE_SUMMARY_P01 = "/root/ww/hyperskill_probes/analyze_p01_alf.py"
 REMOTE_SUMMARY_P02 = "/root/ww/hyperskill_probes/analyze_p02_aw.py"
+REMOTE_SUMMARY_P11 = "/root/ww/hyperskill_probes/analyze_p11_alf.py"
 REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
 REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
@@ -92,6 +95,7 @@ V6_P2_WS_SUITES = ("v6_p2_ws",)
 V6_P2_EXP3B_SUITES = ("v6_p2_exp3b",)
 P01_SUITES = ("p01_alf_audit", "p01_alf_smoke", "p01_alf_eval")
 P02_SUITES = ("p02_aw_audit", "p02_aw_smoke", "p02_aw_eval")
+P11_SUITES = ("p11_alf_prep", "p11_alf_smoke", "p11_alf_eval")
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -126,6 +130,9 @@ SUITE_PROBES = {
     "p02_aw_audit": ("p02_audit",),
     "p02_aw_smoke": ("p02_g0_verify", "p02_g1_executable", "p02_g2_verification"),
     "p02_aw_eval": ("p02_g1_executable", "p02_g2_verification"),
+    "p11_alf_prep": ("p11_prep",),
+    "p11_alf_smoke": ("p11_eval",),
+    "p11_alf_eval": ("p11_eval",),
     "v7_aw_c8": tuple(C8_WORKERS),
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
@@ -601,6 +608,33 @@ def _worker_cmd_parts(
             "--temperature", str(args.temperature),
             *smoke_extra,
         ]
+    if args.suite == "p11_alf_prep":
+        return [
+            REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_P11_PREP,
+            "--worker", probe,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", "30",
+            "--max-tokens", str(args.max_tokens),
+            "--temperature", str(args.temperature),
+            "--repeats", "4",
+        ]
+    if args.suite in ("p11_alf_smoke", "p11_alf_eval"):
+        smoke_extra = ["--smoke"] if args.suite == "p11_alf_smoke" else ["--repeats", "4"]
+        return [
+            REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_P11_EVAL,
+            "--worker", probe,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", "30",
+            "--max-tokens", str(args.max_tokens),
+            "--temperature", str(args.temperature),
+            *smoke_extra,
+        ]
     if args.suite in V6_P2_WS_SUITES:
         return [
             REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_V6_P2_WS,
@@ -923,6 +957,13 @@ def run_summary(run_tag: str, suite: str) -> int:
             f"{shlex.quote(REMOTE_PYTHON_APPWORLD)} {shlex.quote(REMOTE_SUMMARY_P02)} "
             f"--run-tag {shlex.quote(run_tag)}{smoke_flag}"
         )
+        proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
+        return proc.returncode
+    if suite == "p11_alf_prep":
+        return 0
+    if suite in ("p11_alf_smoke", "p11_alf_eval"):
+        smoke_flag = " --smoke" if suite == "p11_alf_smoke" else ""
+        cmd = f"{shlex.quote(REMOTE_PYTHON)} {shlex.quote(REMOTE_SUMMARY_P11)} --run-tag {shlex.quote(run_tag)}{smoke_flag}"
         proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
         return proc.returncode
     if suite in ("p01_alf_smoke", "p01_alf_eval"):
