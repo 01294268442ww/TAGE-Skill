@@ -46,6 +46,8 @@ REMOTE_SCRIPT_V6_P2_WS = "/root/ww/hyperskill_probes/run_v6_p2_ws.py"
 REMOTE_SCRIPT_V6_P2_EXP3B = "/root/ww/hyperskill_probes/run_v6_p2_exp3b.py"
 REMOTE_SCRIPT_P01_AUDIT = "/root/ww/hyperskill_probes/run_p01_alf_audit_rewrite.py"
 REMOTE_SCRIPT_P01_EVAL = "/root/ww/hyperskill_probes/run_p01_alf_eval.py"
+REMOTE_SCRIPT_P02_AUDIT = "/root/ww/hyperskill_probes/run_p02_aw_audit_maps.py"
+REMOTE_SCRIPT_P02_EVAL = "/root/ww/hyperskill_probes/run_p02_aw_eval.py"
 REMOTE_SCRIPT_V6_WS = "/root/ww/hyperskill_probes/run_v6_tage_ws.py"
 REMOTE_SCRIPT_V7_AW = "/root/ww/hyperskill_probes/run_v7_appworld.py"
 REMOTE_RETRIEVER_V3 = "/root/ww/hyperskill_probes/v3_retriever.py"
@@ -62,6 +64,7 @@ REMOTE_SUMMARY_V6_P1_ALF = "/root/ww/hyperskill_probes/summarize_v6_p1_alf.py"
 REMOTE_SUMMARY_V6_P2_WS = "/root/ww/hyperskill_probes/summarize_v6_p2_ws.py"
 REMOTE_SUMMARY_V6_P2_EXP3B = "/root/ww/hyperskill_probes/summarize_v6_p2_exp3b.py"
 REMOTE_SUMMARY_P01 = "/root/ww/hyperskill_probes/analyze_p01_alf.py"
+REMOTE_SUMMARY_P02 = "/root/ww/hyperskill_probes/analyze_p02_aw.py"
 REMOTE_SUMMARY_V7_AW = "/root/ww/hyperskill_probes/summarize_v7_appworld.py"
 REMOTE_SUMMARY_C8 = "/root/ww/hyperskill_probes/summarize_v7_c8.py"
 FROZEN_AW = "/root/ww/hyperskill_probes/run_v7_frozen_dev.py"
@@ -88,6 +91,7 @@ V6_P1_ALF_SUITES = ("v6_p1_alf_ab", "v6_p1_alf_ext", "v6_p1_alf_seed2", "v6_p1_a
 V6_P2_WS_SUITES = ("v6_p2_ws",)
 V6_P2_EXP3B_SUITES = ("v6_p2_exp3b",)
 P01_SUITES = ("p01_alf_audit", "p01_alf_smoke", "p01_alf_eval")
+P02_SUITES = ("p02_aw_audit", "p02_aw_smoke", "p02_aw_eval")
 BRIDGE_HTTP_SEM = threading.Semaphore(12)
 SUITE_PROBES = {
     "v1": ("probe1", "probe2", "probe3", "probe4"),
@@ -119,6 +123,9 @@ SUITE_PROBES = {
     "p01_alf_audit": ("p01_audit",),
     "p01_alf_smoke": ("p01_g0_verify", "p01_g1_placebo", "p01_g2_evidence"),
     "p01_alf_eval": ("p01_g1_placebo", "p01_g2_evidence"),
+    "p02_aw_audit": ("p02_audit",),
+    "p02_aw_smoke": ("p02_g0_verify", "p02_g1_executable", "p02_g2_verification"),
+    "p02_aw_eval": ("p02_g1_executable", "p02_g2_verification"),
     "v7_aw_c8": tuple(C8_WORKERS),
     "v7_aw_c8_frozen": tuple(C8_WORKERS),
     "v7_aw_frozen_baselines": ("v7_aw_fb_base", "v7_aw_fb_noprune", "v7_aw_fb_openloop", "v7_aw_fb_mode_b"),
@@ -567,6 +574,33 @@ def _worker_cmd_parts(
             "--temperature", str(args.temperature),
             *smoke_extra,
         ]
+    if args.suite == "p02_aw_audit":
+        mech_extra = ["--only-mechanism", args.p02_only_mechanism] if args.p02_only_mechanism != "both" else []
+        return [
+            REMOTE_PYTHON_APPWORLD, "-Bu", REMOTE_SCRIPT_P02_AUDIT,
+            "--worker", probe,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--overhead-max-tokens", str(args.overhead_max_tokens),
+            "--temperature", str(args.temperature),
+            *mech_extra,
+        ]
+    if args.suite in ("p02_aw_smoke", "p02_aw_eval"):
+        smoke_extra = ["--smoke-tasks", "4"] if args.suite == "p02_aw_smoke" else []
+        return [
+            REMOTE_PYTHON_APPWORLD, "-Bu", REMOTE_SCRIPT_P02_EVAL,
+            "--worker", probe,
+            "--run-tag", args.run_tag,
+            "--transport", transport,
+            "--model", model_id,
+            "--embed-model", args.embed_model,
+            "--max-steps", str(args.aw_max_steps),
+            "--max-tokens", str(args.aw_max_tokens),
+            "--temperature", str(args.temperature),
+            *smoke_extra,
+        ]
     if args.suite in V6_P2_WS_SUITES:
         return [
             REMOTE_PYTHON, "-Bu", REMOTE_SCRIPT_V6_P2_WS,
@@ -712,7 +746,7 @@ def run_probe_direct_or_mock(
         remote_args.extend(["--base-url", args.base_url])
     # Pass COLAB_API_KEY via remote env instead of process argv to avoid exposing key in ps output
     env_parts: list[str] = []
-    if args.suite in AW_SUITES:
+    if args.suite in AW_SUITES or args.suite in P02_SUITES:
         env_parts.append(f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)}")
     elif args.suite in TAU2_SUITES:
         env_parts.append(f"TAU2_DATA_DIR={shlex.quote(REMOTE_TAU2_DATA_DIR)}")
@@ -769,7 +803,7 @@ def run_probe_ssh_bridge(
     remote_args = _worker_cmd_parts(probe, args, model_id, "stdio")
     if args.disable_thinking:
         remote_args.append("--disable-thinking")
-    if args.suite in AW_SUITES:
+    if args.suite in AW_SUITES or args.suite in P02_SUITES:
         env_prefix = f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} "
     elif args.suite in TAU2_SUITES:
         env_prefix = f"TAU2_DATA_DIR={shlex.quote(REMOTE_TAU2_DATA_DIR)} LITELLM_LOCAL_MODEL_COST_MAP=True "
@@ -880,6 +914,17 @@ def run_summary(run_tag: str, suite: str) -> int:
         return proc.returncode
     if suite == "p01_alf_audit":
         return 0
+    if suite == "p02_aw_audit":
+        return 0
+    if suite in ("p02_aw_smoke", "p02_aw_eval"):
+        smoke_flag = " --smoke" if suite == "p02_aw_smoke" else ""
+        cmd = (
+            f"APPWORLD_ROOT={shlex.quote(REMOTE_APPWORLD_ROOT)} "
+            f"{shlex.quote(REMOTE_PYTHON_APPWORLD)} {shlex.quote(REMOTE_SUMMARY_P02)} "
+            f"--run-tag {shlex.quote(run_tag)}{smoke_flag}"
+        )
+        proc = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", SERVER, cmd], text=True)
+        return proc.returncode
     if suite in ("p01_alf_smoke", "p01_alf_eval"):
         smoke_flag = " --smoke" if suite == "p01_alf_smoke" else ""
         cmd = f"{shlex.quote(REMOTE_PYTHON)} {shlex.quote(REMOTE_SUMMARY_P01)} --run-tag {shlex.quote(run_tag)}{smoke_flag}"
@@ -942,6 +987,7 @@ def main() -> None:
     parser.add_argument("--overhead-max-tokens", type=int, default=1024)
     parser.add_argument("--tage-mode", default="auto", choices=("auto", "logprob", "blackbox"))
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--p02-only-mechanism", default="both", choices=("both", "E", "V"))
     parser.add_argument("--disable-thinking", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="Run all workers in parallel with mock transport (0 API calls)")
     args = parser.parse_args()
@@ -990,7 +1036,7 @@ def main() -> None:
     if args.dry_run:
         mode = "mock"
         model_id = args.model or (
-            "mock-tau2" if args.suite in TAU2_SUITES else ("mock-appworld" if args.suite in AW_SUITES else "mock-alfworld")
+            "mock-tau2" if args.suite in TAU2_SUITES else ("mock-appworld" if (args.suite in AW_SUITES or args.suite in P02_SUITES) else "mock-alfworld")
         )
         api_key = ""
         print(

@@ -1,0 +1,6 @@
+arm,n,ok,tgc_pct,sgc,n_scenarios,sgc_pct,wrong_submit,unsubmitted,avg_steps,calls,avg_in_tok,avg_out_tok,total_in_tok,total_out_tok,total_tok,tok_per_success,avg_mem_chars,offline_calls,offline_tok
+G0_Original_Mode_B,57,22,38.6,3,19,15.79,13,22,20.79,1185,114690.4,1946.4,6537352,110943,6648295,302195.2,4018.0,0,0
+G1_Executable_Only,57,25,43.86,4,19,21.05,13,19,17.88,1019,108813.5,2583.9,6202367,147282,6349649,253986.0,4188.8,78,107177
+G2_Verification_Only,57,21,36.84,3,19,15.79,9,27,20.93,1193,113299.4,1955.5,6458064,111465,6569529,312834.7,4107.9,287,276326
+Offline_Map_E,60,,,,,,,,,78,,,94529,12648,107177,,,78,107177
+Offline_Map_V,160,,,,,,,,,287,,,227902,48424,276326,,,287,276326
