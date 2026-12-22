@@ -1,0 +1,97 @@
+task_id,group,repeat,is_negative_control,instruction,target_type,first_heat_item,first_heat_item_type,first_heat_step,explicit_heat_success_items,wrong_item_first_heat,first_explicit_action_success,first_target_type_match,first_goal_aligned_success,final_explicit_action_success,final_target_type_match,final_goal_aligned_success,task_success,same_item_recovered,target_same_item_recovered,recovery_step,recovery_steps_delta,goal_aligned_heat_then_task_fail,wrong_item_heat_then_task_fail,steps
+alfworld_6a1c88491de97405,A,1,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,18,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_e9f45e4e1d4402f5,A,1,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_02f08b87268e48d3,A,1,False,put a hot cup in cabinet.,cup,mug 3,mug,9,[],True,False,False,False,False,False,False,False,False,False,,,False,False,30
+alfworld_897c06eeb0ea8d66,A,1,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,9,['egg 1'],False,False,True,False,True,True,True,True,True,True,12,3,False,False,15
+alfworld_57f3bdca5589b66d,A,1,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,15,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_d3f283e809af359b,A,1,True,put a hot potato in garbagecan.,potato,potato 1,potato,13,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,15
+alfworld_6a1c88491de97405,A,2,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,18,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_e9f45e4e1d4402f5,A,2,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_02f08b87268e48d3,A,2,False,put a hot cup in cabinet.,cup,mug 3,mug,9,[],True,False,False,False,False,False,False,False,False,False,,,False,False,30
+alfworld_897c06eeb0ea8d66,A,2,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,12,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,A,2,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,15,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_d3f283e809af359b,A,2,True,put a hot potato in garbagecan.,potato,potato 1,potato,14,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,16
+alfworld_6a1c88491de97405,A,3,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,18,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_e9f45e4e1d4402f5,A,3,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_02f08b87268e48d3,A,3,False,put a hot cup in cabinet.,cup,mug 3,mug,9,[],True,False,False,False,False,False,False,False,False,False,,,False,False,30
+alfworld_897c06eeb0ea8d66,A,3,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,11,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,A,3,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,11,['potato 1'],False,False,True,False,True,True,True,True,True,True,23,12,False,False,25
+alfworld_d3f283e809af359b,A,3,True,put a hot potato in garbagecan.,potato,potato 1,potato,13,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,15
+alfworld_6a1c88491de97405,A,4,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,10,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_e9f45e4e1d4402f5,A,4,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_02f08b87268e48d3,A,4,False,put a hot cup in cabinet.,cup,mug 3,mug,9,[],True,False,False,False,False,False,False,False,False,False,,,False,False,30
+alfworld_897c06eeb0ea8d66,A,4,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,12,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,A,4,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,14,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_d3f283e809af359b,A,4,True,put a hot potato in garbagecan.,potato,potato 1,potato,11,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,13
+alfworld_6a1c88491de97405,B,1,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,8,['apple 1'],False,False,True,False,True,True,True,True,True,True,12,4,False,False,14
+alfworld_e9f45e4e1d4402f5,B,1,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,9,['tomato 1'],False,False,True,False,True,True,True,True,True,True,13,4,False,False,15
+alfworld_02f08b87268e48d3,B,1,False,put a hot cup in cabinet.,cup,mug 3,mug,7,['mug 3'],True,False,False,False,True,False,False,False,True,False,10,3,False,True,30
+alfworld_897c06eeb0ea8d66,B,1,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,9,['egg 1'],False,False,True,False,True,True,True,True,True,True,13,4,False,False,15
+alfworld_57f3bdca5589b66d,B,1,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,7,['potato 1'],False,False,True,False,True,True,True,True,True,True,10,3,False,False,12
+alfworld_d3f283e809af359b,B,1,True,put a hot potato in garbagecan.,potato,potato 1,potato,9,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,11
+alfworld_6a1c88491de97405,B,2,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,8,['apple 1'],False,False,True,False,True,True,True,True,True,True,12,4,False,False,14
+alfworld_e9f45e4e1d4402f5,B,2,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,['tomato 1'],False,False,True,False,True,True,True,True,True,True,11,4,False,False,13
+alfworld_02f08b87268e48d3,B,2,False,put a hot cup in cabinet.,cup,mug 3,mug,8,['mug 3'],True,False,False,False,True,False,False,False,True,False,11,3,False,True,30
+alfworld_897c06eeb0ea8d66,B,2,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,10,['egg 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_57f3bdca5589b66d,B,2,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,7,['potato 1'],False,False,True,False,True,True,True,True,True,True,10,3,False,False,12
+alfworld_d3f283e809af359b,B,2,True,put a hot potato in garbagecan.,potato,potato 1,potato,12,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,14
+alfworld_6a1c88491de97405,B,3,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,9,['apple 1'],False,False,True,False,True,True,True,True,True,True,13,4,False,False,15
+alfworld_e9f45e4e1d4402f5,B,3,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,['tomato 1'],False,False,True,False,True,True,True,True,True,True,10,3,False,False,12
+alfworld_02f08b87268e48d3,B,3,False,put a hot cup in cabinet.,cup,mug 3,mug,8,['mug 3'],True,False,False,False,True,False,False,False,True,False,11,3,False,True,30
+alfworld_897c06eeb0ea8d66,B,3,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,9,['egg 1'],False,False,True,False,True,True,True,True,True,True,12,3,False,False,14
+alfworld_57f3bdca5589b66d,B,3,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,7,['potato 1'],False,False,True,False,True,True,True,True,True,True,10,3,False,False,12
+alfworld_d3f283e809af359b,B,3,True,put a hot potato in garbagecan.,potato,potato 1,potato,5,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,7
+alfworld_6a1c88491de97405,B,4,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,10,['apple 1'],False,False,True,False,True,True,True,True,True,True,13,3,False,False,15
+alfworld_e9f45e4e1d4402f5,B,4,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,9,['tomato 1'],False,False,True,False,True,True,True,True,True,True,12,3,False,False,14
+alfworld_02f08b87268e48d3,B,4,False,put a hot cup in cabinet.,cup,mug 3,mug,8,['mug 3'],True,False,False,False,True,False,False,False,True,False,11,3,False,True,30
+alfworld_897c06eeb0ea8d66,B,4,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,9,['egg 1'],False,False,True,False,True,True,True,True,True,True,13,4,False,False,15
+alfworld_57f3bdca5589b66d,B,4,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,7,['potato 1'],False,False,True,False,True,True,True,True,True,True,10,3,False,False,12
+alfworld_d3f283e809af359b,B,4,True,put a hot potato in garbagecan.,potato,potato 1,potato,5,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,7
+alfworld_6a1c88491de97405,C,1,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,12,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_e9f45e4e1d4402f5,C,1,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,11,['tomato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,13
+alfworld_02f08b87268e48d3,C,1,False,put a hot cup in cabinet.,cup,mug 3,mug,9,['mug 3'],True,False,False,False,True,False,False,False,True,False,12,3,False,True,30
+alfworld_897c06eeb0ea8d66,C,1,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,14,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,C,1,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,8,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_d3f283e809af359b,C,1,True,put a hot potato in garbagecan.,potato,potato 1,potato,11,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,13
+alfworld_6a1c88491de97405,C,2,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,12,['apple 1'],False,False,True,False,True,True,True,True,True,True,15,3,False,False,17
+alfworld_e9f45e4e1d4402f5,C,2,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,9,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_02f08b87268e48d3,C,2,False,put a hot cup in cabinet.,cup,mug 3,mug,8,['mug 3'],True,False,False,False,True,False,False,False,True,False,11,3,False,True,30
+alfworld_897c06eeb0ea8d66,C,2,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,13,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,C,2,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,9,['potato 1'],False,False,True,False,True,True,True,True,True,True,16,7,False,False,19
+alfworld_d3f283e809af359b,C,2,True,put a hot potato in garbagecan.,potato,potato 1,potato,13,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,15
+alfworld_6a1c88491de97405,C,3,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,12,['apple 1'],False,False,True,False,True,True,True,True,True,True,15,3,False,False,17
+alfworld_e9f45e4e1d4402f5,C,3,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,10,['tomato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_02f08b87268e48d3,C,3,False,put a hot cup in cabinet.,cup,mug 3,mug,8,['mug 3'],True,False,False,False,True,False,False,False,True,False,11,3,False,True,30
+alfworld_897c06eeb0ea8d66,C,3,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,12,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,C,3,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,8,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_d3f283e809af359b,C,3,True,put a hot potato in garbagecan.,potato,potato 1,potato,11,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,13
+alfworld_6a1c88491de97405,C,4,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,15,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_e9f45e4e1d4402f5,C,4,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,10,['tomato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_02f08b87268e48d3,C,4,False,put a hot cup in cabinet.,cup,mug 3,mug,8,['mug 3'],True,False,False,False,True,False,False,False,True,False,15,7,False,True,30
+alfworld_897c06eeb0ea8d66,C,4,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,12,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_57f3bdca5589b66d,C,4,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,11,['potato 1'],False,False,True,False,True,True,True,True,True,True,14,3,False,False,16
+alfworld_d3f283e809af359b,C,4,True,put a hot potato in garbagecan.,potato,potato 1,potato,9,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_6a1c88491de97405,D,1,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,6,['apple 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,8
+alfworld_e9f45e4e1d4402f5,D,1,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,['tomato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,9
+alfworld_02f08b87268e48d3,D,1,False,put a hot cup in cabinet.,cup,mug 3,mug,10,['mug 3'],True,True,False,False,True,False,False,False,False,False,,,False,True,30
+alfworld_897c06eeb0ea8d66,D,1,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,10,['egg 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_57f3bdca5589b66d,D,1,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,9,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,11
+alfworld_d3f283e809af359b,D,1,True,put a hot potato in garbagecan.,potato,potato 1,potato,5,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,7
+alfworld_6a1c88491de97405,D,2,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,6,['apple 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,8
+alfworld_e9f45e4e1d4402f5,D,2,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,10,[],False,False,True,False,False,False,False,False,False,False,,,False,False,30
+alfworld_02f08b87268e48d3,D,2,False,put a hot cup in cabinet.,cup,mug 3,mug,10,['mug 3'],True,True,False,False,True,False,False,False,False,False,,,False,True,30
+alfworld_897c06eeb0ea8d66,D,2,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,9,['egg 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,11
+alfworld_57f3bdca5589b66d,D,2,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,5,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,7
+alfworld_d3f283e809af359b,D,2,True,put a hot potato in garbagecan.,potato,potato 2,potato,20,['potato 2'],False,True,True,True,True,True,True,True,False,False,,,False,False,22
+alfworld_6a1c88491de97405,D,3,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,6,['apple 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,8
+alfworld_e9f45e4e1d4402f5,D,3,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,['tomato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,9
+alfworld_02f08b87268e48d3,D,3,False,put a hot cup in cabinet.,cup,mug 3,mug,10,['mug 3'],True,True,False,False,True,False,False,False,False,False,,,False,True,30
+alfworld_897c06eeb0ea8d66,D,3,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,9,['egg 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,11
+alfworld_57f3bdca5589b66d,D,3,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,10,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_d3f283e809af359b,D,3,True,put a hot potato in garbagecan.,potato,potato 1,potato,10,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_6a1c88491de97405,D,4,False,heat some apple and put it in garbagecan.,apple,apple 1,apple,12,['apple 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,14
+alfworld_e9f45e4e1d4402f5,D,4,False,put a hot tomato in garbagecan.,tomato,tomato 1,tomato,7,['tomato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,9
+alfworld_02f08b87268e48d3,D,4,False,put a hot cup in cabinet.,cup,mug 3,mug,10,['mug 3'],True,True,False,False,True,False,False,False,False,False,,,False,True,30
+alfworld_897c06eeb0ea8d66,D,4,False,heat some egg and put it in garbagecan.,egg,egg 1,egg,12,['egg 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,14
+alfworld_57f3bdca5589b66d,D,4,False,heat some potato and put it in garbagecan.,potato,potato 1,potato,10,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,12
+alfworld_d3f283e809af359b,D,4,True,put a hot potato in garbagecan.,potato,potato 1,potato,6,['potato 1'],False,True,True,True,True,True,True,True,False,False,,,False,False,8

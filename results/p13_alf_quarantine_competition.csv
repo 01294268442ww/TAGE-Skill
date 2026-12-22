@@ -1,0 +1,11 @@
+id,name,type,eligibility_reason,final_u,disagree_count,retrieved_count,last_train_pos,last_train_family,u_at_last_pos,actual_quarantined_id_at_last_pos,actual_quarantined_u_at_last_pos,has_subsequent_train_exposure,s6_slots,s6_tasks,s6_slot_pct,s6_task_pct
+sk_a86d4798428d,Microwave State Sequence,skill,fast_kill,-0.814071,3,11,86,pick_cool_then_place_in_recep,-0.8141,sk_06e0817c213f,-1.3816,True,12,12,4.17,33.33
+sk_54b800b08c54,Sequential Multi-Item Relocation,skill,fast_kill,-0.69309,3,7,97,pick_two_obj_and_place,-0.6931,sk_0b050a3872dc,-0.7431,False,10,10,3.47,27.78
+sk_d8cc734fc7ba,Sequential Item Transport,skill,fast_kill,-0.635355,3,6,97,pick_two_obj_and_place,-0.6354,sk_0b050a3872dc,-0.7431,False,11,11,3.82,30.56
+sk_bca0386ad2b6,Exhaustive Search Before Revisiting,skill,fast_kill,-0.6,3,5,96,pick_two_obj_and_place,-0.6,sk_1db442df3409,-0.7181,True,6,6,2.08,16.67
+sk_b54bd63ca6f3,Container state management,skill,fast_kill,-0.593688,2,5,97,pick_two_obj_and_place,-0.5937,sk_0b050a3872dc,-0.7431,False,1,1,0.35,2.78
+sk_51788c6378d0,Multi-Station Task Sequencing,skill,fast_kill,-0.55,1,2,59,pick_heat_then_place_in_recep,-0.55,sk_7f4ce2de9d41,-1.5842,True,1,1,0.35,2.78
+sk_e220b7b0ff09,Clear Appliance Before Use,skill,disagree_or_idle_demote,-0.497093,5,8,86,pick_cool_then_place_in_recep,-0.4971,sk_06e0817c213f,-1.3816,True,14,14,4.86,38.89
+mk_65fe08547ae1,Sequential Search Without Prioritization,mistake,disagree_or_idle_demote,-0.469721,2,3,76,pick_cool_then_place_in_recep,-0.4697,sk_4a177c16797a,-0.5522,True,3,3,1.04,8.33
+sk_d80cfe1e4853,Verify Object Location First,skill,disagree_or_idle_demote,-0.425,2,2,82,pick_cool_then_place_in_recep,-0.425,mk_0bc002fbb5cb,-3.415,True,11,11,3.82,30.56
+mk_dd0dcaef4328,Ignoring Task Completion State,mistake,disagree_or_idle_demote,-0.4,3,3,86,pick_cool_then_place_in_recep,-0.4,sk_06e0817c213f,-1.3816,True,6,6,2.08,16.67
