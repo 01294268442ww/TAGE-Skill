@@ -360,3 +360,50 @@ Full summary: [results/alfworld_p1_summary.md](results/alfworld_p1_summary.md) (
   - `TAGE Mode B` (3 seeds): **85.33% ± 3.11%** (`84.3% / 82.8% / 88.8%`)
   - `AdMem (Noisy-OR)` (2 seeds): **87.69% ± 2.64%** (`85.8% / 89.5%`)
   - `ReasoningBank` (2 seeds): **89.55% ± 2.11%** (`88.1% / 91.0%`)
+
+## P2: WebShop-100 Raw Baselines, ALFWorld Exp 3B (6-Stage Forgetting/BWT) & tau2-bench Retail
+
+### WebShop-100 Raw Unfiltered (`K=4`, 2 repeats, `err = 0`)
+
+Full summary: [results/webshop_p2_raw_summary.md](results/webshop_p2_raw_summary.md) (`colab_v6_p2_ws_raw_20261221_r1`).
+
+| Arm | N | SR (r1 / r2) | Mean Rew (r1 / r2) | `#Steps` | `#Calls (act+ovh)` | `pair_cos` | `quar/evict (r1/r2)` | `Mtok` |
+|---|---:|---|---|---:|---:|---:|---|---:|
+| `v6_ws_p2_react` (ReAct) | 200 | **33.5%** (33.0% / 34.0%) | 0.599 (0.605 / 0.593) | 6.74 | 6.7 (6.7+0.0) | - | 0/0 | 3.01 |
+| `v6_ws_p2_rb` (ReasoningBank) | 200 | **32.5%** (31.0% / 34.0%) | 0.591 (0.572 / 0.609) | 7.18 | 8.2 (7.2+1.0) | 0.743 | 0/0 | 4.03 |
+| `v6_ws_p2_admem` (AdMem cont. noisy-OR) | 200 | **36.0%** (38.0% / 34.0%) | 0.600 (0.620 / 0.581) | 7.40 | 7.4 (7.4+0.0) | 0.744 | 4/2 | 3.94 |
+| `v6_ws_p2_pq3` (Pruned-HS raw) | 200 | **29.0%** (29.0% / 29.0%) | 0.519 (0.513 / 0.524) | 7.75 | 7.8 (7.8+0.0) | 0.835 | 0/0 | 4.26 |
+| `v6_ws_p2_openloop` (Outcome-only) | 200 | **32.0%** (32.0% / 32.0%) | 0.571 (0.569 / 0.573) | 7.28 | 7.3 (7.3+0.0) | 0.784 | 38/38 | 3.91 |
+| `v6_ws_p2_mode_b` (TAGE Mode B) | 200 | **33.5%** (32.0% / 35.0%) | 0.567 (0.570 / 0.565) | 7.37 | 16.9 (7.4+9.5) | 0.753 | 59/61 | 8.33 |
+| **`v6_ws_q3_raw_tage` (TAGE Mode A, ref)** | 200 | **34.5%** (36.0% / 33.0%) | 0.575 (0.596 / 0.554) | 7.18 | 20.2 (7.2+13.1) | 0.770 | 48/48 | 9.79 |
+
+Paired exact McNemar (`N=200`): `TAGE Mode A` significantly outperforms unfiltered `pq3` (`+5.5 pp, +15/-4, p=0.01921`) and oracle-filtered `v5_ws_q3_k4_realsucc` (`+5.5 pp, +14/-3, p=0.01273`); `Mode B` vs `pq3` is `+4.5 pp (+14/-5, p=0.06357)`. Differences vs `ReAct` (`+1.0 pp, p=0.8036`), `RB` (`+2.0 pp, p=0.4807`), and `AdMem` (`-1.5 pp, p=0.6291`) are not statistically significant.
+
+### ALFWorld Experiment 3B: 6-Stage Sequential Forgetting & BWT (`err = 0`)
+
+Full summary & 6×6 transfer matrices: [results/alfworld_exp3b_forgetting.md](results/alfworld_exp3b_forgetting.md) (`colab_v6_p2_exp3b_20261221_r1`, `split_sha256=44d79f6a4aa448ce`, `train=98`, `eval=36/stage`, frozen eval state SHA-256 invariant).
+
+| Method | Final Avg SR | Pos. Transfer (S6/avg) ↑ | Neg. Transfer (S6/avg) ↓ | Forgetting ↓ | BWT ↑ | FWT ↑ | Train SR | `#Active/#Quar` | `pair_cos (S6)` |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| `exp3b_react` | 77.8% | 0.0% / 0.0% | 0.0% / 0.0% | +0.00 pp | +0.00 pp | +0.00 pp | - | - | - |
+| `exp3b_pq3` | 88.9% | 11.1% / 10.2% | 0.0% / 3.7% | +3.33 pp | -3.33 pp | +10.00 pp | 86.7% | 168/0 | 0.709 |
+| `exp3b_openloop` | 88.9% | 11.1% / 10.7% | 0.0% / 3.7% | +0.00 pp | +0.00 pp | +3.33 pp | 85.7% | 142/39 | 0.691 |
+| `exp3b_admem` | 77.8% | 5.6% / 10.2% | 5.6% / 4.2% | +16.67 pp | -16.67 pp | +13.33 pp | 85.7% | 125/35 | 0.645 |
+| `exp3b_tage` (Mode A) | 80.6% | 11.1% / 10.2% | 8.3% / 5.6% | +13.33 pp | -3.33 pp | +13.33 pp | 80.6% | 110/63 | 0.638 |
+| `exp3b_mode_b` (Mode B) | 75.0% | 5.6% / 8.3% | 8.3% / 6.5% | +16.67 pp | -13.33 pp | -6.67 pp | 77.5% | 92/80 | 0.618 |
+
+Key failure-mode finding: Under contiguous non-stationary family blocks (easy S1–S3 before hard S4 `pick_heat_then_place_in_recep`), `TAGE Mode A/B` and `AdMem` retain 83–100% on `pick/look/clean/cool` but forget `heat` (`Mode A/B` S6 `heat=0%`, `AdMem` `100% -> 33.3%`), whereas `pq3` (`66.7%`) and `openloop` (`83.3%`) preserve it. High-baseline easy blocks trigger aggressive fast-kill/eviction on harder incoming families (`N=36`, contrasts vs `pq3`/`openloop` not `p<0.05` except `mode_b` `p=0.0625`).
+
+### tau2-bench `retail` (`train=74 -> frozen test=40`, `err = 0`)
+
+Full summary: [results/tau2_retail_traintest_summary.md](results/tau2_retail_traintest_summary.md) (`colab_v8_tau2_retail_traintest_20261221_r1`).
+
+| Arm | Train SR (74) | Test SR (40) | `#Turns` (te) | `#Calls` (tr/te) | `test_Mtok` | `pair_cos (>=0.7)` | `quar (fk/idle; sk/mk)` | `anc / r_ref` | `skip (low/nolp)` |
+|---|---:|---:|---:|---:|---:|---|---|---|---:|
+| `v8_t2_base` (ReAct) | 56.8% (42/74) | 50.0% (20/40) | 14.03 | 24.5 / 22.8 | 4.34 | - | - | 0 / - | 0/0 |
+| `v8_t2_noprune` (Pruned-HS) | 48.6% (36/74) | 57.5% (23/40) | 14.65 | 25.0 / 23.8 | 5.22 | 0.719 (61.0%) | 0 (0/0; 0/0) | 0 / - | 0/0 |
+| `v8_t2_openloop` (Outcome-only) | 55.4% (41/74) | 45.0% (18/40) | 14.70 | 25.1 / 23.8 | 5.14 | 0.639 (28.5%) | 63 (47/16; 48/15) | 74 / 0.659 | 0/0 |
+| `v8_t2_tage` (Mode A) | 51.4% (38/74) | 50.0% (20/40) | 14.28 | 55.5 / 23.3 | 5.05 | 0.668 (37.1%) | 24 (4/20; 22/2) | 5 / 0.600 | 22/0 |
+| **`v8_t2_mode_b` (Mode B)** | 47.3% (35/74) | **60.0% (24/40)** | 14.68 | 47.8 / 24.2 | 5.16 | 0.686 (44.6%) | 36 (11/25; 32/4) | 5 / 0.403 | 0/0 |
+
+Paired exact McNemar (`N=40`): `Mode B` leads `OpenLoop` by `+15.0 pp (+9/-3, p=0.1460)`, `Base` by `+10.0 pp (+9/-5, p=0.4240)`, `Mode A` by `+10.0 pp (+9/-5, p=0.4240)`, and `NoPrune` by `+2.5 pp (+8/-7, p=1.0000)`. Unlike `airline` (`r_ref=0.950`), `retail`'s 5 cold-start anchors included mixed outcomes so `r_ref_med` did not saturate (`0.600` Mode A / `0.403` Mode B).

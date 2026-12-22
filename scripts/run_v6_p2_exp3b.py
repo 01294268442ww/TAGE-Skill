@@ -229,11 +229,15 @@ def _run_eval_phase(
     if [r["task_id"] for r in existing] != [t["task_id"] for t in eval_tasks[: len(existing)]]:
         raise RuntimeError(f"{worker} stage={stage} eval resume task order mismatch in {eval_path}")
 
+    if len(existing) >= len(eval_tasks):
+        shas = {r.get("state_sha256") for r in existing}
+        if len(shas) != 1:
+            raise RuntimeError(f"{worker} stage={stage} completed eval has inconsistent state_sha256 values!")
+        return
+
     pre_sha = state_hash(out_dir, kind) if kind != "react" else "react_no_memory"
     if existing and any(r.get("state_sha256") != pre_sha for r in existing):
         raise RuntimeError(f"{worker} stage={stage} eval resume state_sha256 mismatch!")
-    if len(existing) >= len(eval_tasks):
-        return
 
     _set_store_writeable(flat_store, False)
     n_active = (
