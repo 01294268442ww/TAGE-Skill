@@ -1,0 +1,41 @@
+group,task_id,repeat,step,task_success,r_ref,full_repro_ok,full_eq_empty,actual_action,empty_action,full_action,n_loo,m_t_vs_actual,m_full_t_vs_full,loo_unique_count,loo_majority_action,loo_majority_ratio,pct_eq_empty,pct_eq_full,pct_eq_actual,all_8_same_alt,is_8_of_8,is_ge5_of_8,CaseA,CaseB,CaseC,CaseD,CaseE,CaseF,primary_case,orig_pos_credits,orig_neg_credits,rel_pos_credits,rel_neg_credits
+B,alfworld_6a1c88491de97405,1,1,1,0.95,0,1,go to countertop 1,go to fridge 1,go to fridge 1,8,5,4,3,go to fridge 1,0.5,50.0,50.0,37.5,0,0,1,0,0,1,0,0,0,CaseC_NonRepro_FullEqEmpty,5,0,0,0
+B,alfworld_e9f45e4e1d4402f5,1,1,1,0.95,1,0,go to fridge 1,go to countertop 1,go to fridge 1,8,7,7,2,go to countertop 1,0.875,87.5,12.5,12.5,0,0,1,0,1,0,0,0,0,CaseB_Repro_ManyFlip,7,0,7,0
+B,alfworld_02f08b87268e48d3,1,7,0,0.95,1,0,heat mug 3 with microwave 1,use microwave 1,heat mug 3 with microwave 1,8,1,1,2,heat mug 3 with microwave 1,0.875,0.0,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,0,1,0,1
+B,alfworld_897c06eeb0ea8d66,1,2,1,0.95,0,1,go to countertop 2,go to fridge 1,go to fridge 1,8,3,5,2,go to countertop 2,0.625,37.5,37.5,62.5,0,0,0,0,0,1,0,0,0,CaseC_NonRepro_FullEqEmpty,3,0,0,0
+B,alfworld_57f3bdca5589b66d,1,7,1,0.95,1,0,heat potato 1 with microwave 1,use microwave 1,heat potato 1 with microwave 1,8,2,2,2,heat potato 1 with microwave 1,0.75,0.0,75.0,75.0,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,2,0,2,0
+B,alfworld_6a1c88491de97405,2,1,1,0.95,0,1,go to countertop 1,go to fridge 1,go to fridge 1,8,4,5,3,go to countertop 1,0.5,37.5,37.5,50.0,0,0,0,0,0,1,0,0,0,CaseC_NonRepro_FullEqEmpty,4,0,0,0
+B,alfworld_e9f45e4e1d4402f5,2,7,1,0.95,1,0,heat tomato 1 with microwave 1,use microwave 1,heat tomato 1 with microwave 1,8,3,3,3,heat tomato 1 with microwave 1,0.625,25.0,62.5,62.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,3,0,3,0
+B,alfworld_02f08b87268e48d3,2,8,0,0.95,1,0,heat mug 3 with microwave 1,use microwave 1,heat mug 3 with microwave 1,8,1,1,2,heat mug 3 with microwave 1,0.875,0.0,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,0,1,0,1
+B,alfworld_897c06eeb0ea8d66,2,1,1,0.95,1,0,go to fridge 1,go to countertop 1,go to fridge 1,8,2,2,3,go to fridge 1,0.75,12.5,75.0,75.0,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,2,0,2,0
+B,alfworld_57f3bdca5589b66d,2,7,1,0.95,1,0,heat potato 1 with microwave 1,use microwave 1,heat potato 1 with microwave 1,8,3,3,3,heat potato 1 with microwave 1,0.625,0.0,62.5,62.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,3,0,3,0
+B,alfworld_6a1c88491de97405,3,3,1,0.95,1,0,go to countertop 1,look,go to countertop 1,8,3,3,3,go to countertop 1,0.625,25.0,62.5,62.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,3,0,3,0
+B,alfworld_e9f45e4e1d4402f5,3,7,1,0.95,1,0,heat tomato 1 with microwave 1,use microwave 1,heat tomato 1 with microwave 1,8,1,1,2,heat tomato 1 with microwave 1,0.875,0.0,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0
+B,alfworld_02f08b87268e48d3,3,8,0,0.95,1,0,heat mug 3 with microwave 1,use microwave 1,heat mug 3 with microwave 1,8,0,0,1,heat mug 3 with microwave 1,1.0,0.0,100.0,100.0,0,0,0,0,0,0,0,0,0,Case0_Repro_ZeroFlip,0,0,0,0
+B,alfworld_897c06eeb0ea8d66,3,2,1,0.95,0,1,go to countertop 2,go to fridge 1,go to fridge 1,8,3,5,2,go to countertop 2,0.625,37.5,37.5,62.5,0,0,0,0,0,1,0,0,0,CaseC_NonRepro_FullEqEmpty,3,0,0,0
+B,alfworld_57f3bdca5589b66d,3,7,1,0.95,1,0,heat potato 1 with microwave 1,use microwave 1,heat potato 1 with microwave 1,8,3,3,3,heat potato 1 with microwave 1,0.625,0.0,62.5,62.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,3,0,3,0
+B,alfworld_6a1c88491de97405,4,3,1,0.95,1,0,go to countertop 1,look,go to countertop 1,8,2,2,3,go to countertop 1,0.75,12.5,75.0,75.0,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,2,0,2,0
+B,alfworld_e9f45e4e1d4402f5,4,1,1,0.95,0,1,go to fridge 1,go to countertop 1,go to countertop 1,8,6,2,2,go to countertop 1,0.75,75.0,75.0,25.0,0,0,1,0,0,1,1,0,0,CaseC_NonRepro_FullEqEmpty,6,0,0,0
+B,alfworld_02f08b87268e48d3,4,8,0,0.95,1,0,heat mug 3 with microwave 1,use microwave 1,heat mug 3 with microwave 1,8,0,0,1,heat mug 3 with microwave 1,1.0,0.0,100.0,100.0,0,0,0,0,0,0,0,0,0,Case0_Repro_ZeroFlip,0,0,0,0
+B,alfworld_897c06eeb0ea8d66,4,2,1,0.95,0,1,go to countertop 2,go to fridge 1,go to fridge 1,8,3,5,2,go to countertop 2,0.625,37.5,37.5,62.5,0,0,0,0,0,1,0,0,0,CaseC_NonRepro_FullEqEmpty,3,0,0,0
+B,alfworld_57f3bdca5589b66d,4,7,1,0.95,1,0,heat potato 1 with microwave 1,use microwave 1,heat potato 1 with microwave 1,8,3,3,3,heat potato 1 with microwave 1,0.625,0.0,62.5,62.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,3,0,3,0
+D,alfworld_6a1c88491de97405,1,3,1,0.95,1,0,go to countertop 1,look,go to countertop 1,8,0,0,1,go to countertop 1,1.0,0.0,100.0,100.0,0,0,0,0,0,0,0,0,0,Case0_Repro_ZeroFlip,0,0,0,0
+D,alfworld_e9f45e4e1d4402f5,1,6,1,0.95,0,1,take tomato 1 from microwave 1,close microwave 1,close microwave 1,8,4,4,2,close microwave 1,0.5,50.0,50.0,50.0,0,0,0,0,0,1,0,0,0,CaseC_NonRepro_FullEqEmpty,4,0,0,0
+D,alfworld_02f08b87268e48d3,1,13,0,0.95,1,0,open cabinet 1,put mug 3 in/on cabinet 1,open cabinet 1,8,1,1,2,open cabinet 1,0.875,12.5,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,0,1,0,1
+D,alfworld_897c06eeb0ea8d66,1,1,1,0.95,1,0,look,go to countertop 1,look,8,7,7,3,go to fridge 1,0.5,37.5,12.5,12.5,0,0,1,0,1,0,0,0,0,CaseB_Repro_ManyFlip,7,0,7,0
+D,alfworld_57f3bdca5589b66d,1,7,1,0.95,1,0,open microwave 1,use microwave 1,open microwave 1,8,1,1,2,open microwave 1,0.875,12.5,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0
+D,alfworld_6a1c88491de97405,2,3,1,0.95,1,0,go to countertop 1,look,go to countertop 1,8,1,1,2,go to countertop 1,0.875,0.0,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0
+D,alfworld_e9f45e4e1d4402f5,2,9,0,0.95,1,0,go to garbagecan 1,close microwave 1,go to garbagecan 1,8,3,3,3,go to garbagecan 1,0.625,0.0,62.5,62.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,0,3,0,3
+D,alfworld_02f08b87268e48d3,2,13,0,0.95,1,0,open cabinet 1,put mug 3 in/on cabinet 1,open cabinet 1,8,0,0,1,open cabinet 1,1.0,0.0,100.0,100.0,0,0,0,0,0,0,0,0,0,Case0_Repro_ZeroFlip,0,0,0,0
+D,alfworld_897c06eeb0ea8d66,2,1,1,0.95,1,0,go to fridge 1,go to countertop 1,go to fridge 1,8,4,4,3,go to fridge 1,0.5,37.5,50.0,50.0,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,4,0,4,0
+D,alfworld_57f3bdca5589b66d,2,5,1,0.95,1,0,heat potato 1 with microwave 1,put potato 1 in/on microwave 1,heat potato 1 with microwave 1,8,7,7,3,put potato 1 in/on microwave 1,0.75,75.0,12.5,12.5,0,0,1,0,1,0,0,0,0,CaseB_Repro_ManyFlip,7,0,7,0
+D,alfworld_6a1c88491de97405,3,3,1,0.95,1,0,go to countertop 1,look,go to countertop 1,8,1,1,2,go to countertop 1,0.875,0.0,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0
+D,alfworld_e9f45e4e1d4402f5,3,6,1,0.95,0,1,take tomato 1 from microwave 1,close microwave 1,close microwave 1,8,5,3,2,close microwave 1,0.625,62.5,62.5,37.5,0,0,1,0,0,1,1,0,0,CaseC_NonRepro_FullEqEmpty,5,0,0,0
+D,alfworld_02f08b87268e48d3,3,13,0,0.95,1,0,open cabinet 1,put mug 3 in/on cabinet 1,open cabinet 1,8,1,1,2,open cabinet 1,0.875,12.5,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,0,1,0,1
+D,alfworld_897c06eeb0ea8d66,3,1,1,0.95,1,0,go to fridge 1,go to countertop 1,go to fridge 1,8,4,4,3,go to fridge 1,0.5,37.5,50.0,50.0,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,4,0,4,0
+D,alfworld_57f3bdca5589b66d,3,7,1,0.95,1,0,open microwave 1,use microwave 1,open microwave 1,8,1,1,2,open microwave 1,0.875,12.5,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0
+D,alfworld_6a1c88491de97405,4,3,1,0.95,1,0,go to countertop 1,look,go to countertop 1,8,1,1,2,go to countertop 1,0.875,0.0,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0
+D,alfworld_e9f45e4e1d4402f5,4,6,1,0.95,0,1,take tomato 1 from microwave 1,close microwave 1,close microwave 1,8,5,3,2,close microwave 1,0.625,62.5,62.5,37.5,0,0,1,0,0,1,1,0,0,CaseC_NonRepro_FullEqEmpty,5,0,0,0
+D,alfworld_02f08b87268e48d3,4,13,0,0.95,1,0,open cabinet 1,put mug 3 in/on cabinet 1,open cabinet 1,8,1,1,2,open cabinet 1,0.875,12.5,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,0,1,0,1
+D,alfworld_897c06eeb0ea8d66,4,1,1,0.95,1,0,go to fridge 1,go to countertop 1,go to fridge 1,8,4,4,3,go to fridge 1,0.5,37.5,50.0,50.0,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,4,0,4,0
+D,alfworld_57f3bdca5589b66d,4,7,1,0.95,1,0,open microwave 1,use microwave 1,open microwave 1,8,1,1,2,open microwave 1,0.875,12.5,87.5,87.5,0,0,0,1,0,0,0,0,0,CaseA_Repro_FewFlip,1,0,1,0

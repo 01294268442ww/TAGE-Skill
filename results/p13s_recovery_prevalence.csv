@@ -1,0 +1,23 @@
+protocol,arm,scope,train_episodes,successful_episodes,recovery_episodes,recovery_episode_rate_pct,successful_recovery_episodes,failed_after_recovery_episodes,recovery_windows,unique_recovery_tasks,mean_fail_to_retry_delta,by_family
+exp3b_6stage,exp3b_mode_b,strict,98,76,6,6.12,5,1,6,6,5.17,"{'pick_cool_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 5}"
+exp3b_6stage,exp3b_mode_b,extended,98,76,20,20.41,11,9,24,20,5.75,"{'pick_and_place_simple': 7, 'pick_clean_then_place_in_recep': 2, 'pick_cool_then_place_in_recep': 6, 'pick_heat_then_place_in_recep': 6, 'pick_two_obj_and_place': 3}"
+exp3b_6stage,exp3b_tage,strict,98,79,3,3.06,3,0,3,3,6.67,"{'pick_cool_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 2}"
+exp3b_6stage,exp3b_tage,extended,98,79,21,21.43,12,9,24,21,4.88,"{'pick_and_place_simple': 6, 'pick_clean_then_place_in_recep': 1, 'pick_cool_then_place_in_recep': 7, 'pick_heat_then_place_in_recep': 7, 'pick_two_obj_and_place': 3}"
+exp3b_6stage,exp3b_openloop,strict,98,84,2,2.04,2,0,2,2,3.0,{'pick_heat_then_place_in_recep': 2}
+exp3b_6stage,exp3b_openloop,extended,98,84,12,12.24,5,7,14,12,3.93,"{'pick_and_place_simple': 6, 'pick_clean_then_place_in_recep': 2, 'pick_cool_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 3, 'pick_two_obj_and_place': 2}"
+exp3b_6stage,exp3b_pq3,strict,98,85,1,1.02,1,0,1,1,4.0,{'pick_heat_then_place_in_recep': 1}
+exp3b_6stage,exp3b_pq3,extended,98,85,11,11.22,6,5,13,11,6.23,"{'look_at_obj_in_light': 1, 'pick_and_place_simple': 1, 'pick_clean_then_place_in_recep': 3, 'pick_cool_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 2, 'pick_two_obj_and_place': 5}"
+exp3b_6stage,exp3b_admem,strict,98,84,2,2.04,2,0,2,2,2.5,{'pick_heat_then_place_in_recep': 2}
+exp3b_6stage,exp3b_admem,extended,98,84,8,8.16,6,2,9,8,4.67,"{'pick_and_place_simple': 6, 'pick_two_obj_and_place': 3}"
+alf134_s0,v6_alf_tage,strict,134,120,4,2.99,4,0,4,4,3.0,"{'pick_clean_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 3}"
+alf134_s0,v6_alf_tage,extended,134,120,21,15.67,17,4,22,21,4.45,"{'look_at_obj_in_light': 1, 'pick_and_place_simple': 6, 'pick_clean_then_place_in_recep': 5, 'pick_cool_then_place_in_recep': 6, 'pick_heat_then_place_in_recep': 1, 'pick_two_obj_and_place': 3}"
+alf134_s0,v6_alf_ab_mode_b,strict,134,113,8,5.97,7,1,8,8,4.62,"{'pick_clean_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 7}"
+alf134_s0,v6_alf_ab_mode_b,extended,134,113,15,11.19,9,6,20,15,3.6,"{'pick_and_place_simple': 3, 'pick_clean_then_place_in_recep': 1, 'pick_cool_then_place_in_recep': 8, 'pick_heat_then_place_in_recep': 4, 'pick_two_obj_and_place': 4}"
+alf134_s2,v6_alf_s2_tage,strict,134,111,2,1.49,2,0,2,2,10.0,{'pick_heat_then_place_in_recep': 2}
+alf134_s2,v6_alf_s2_tage,extended,134,111,17,12.69,8,9,22,17,6.45,"{'pick_and_place_simple': 2, 'pick_clean_then_place_in_recep': 3, 'pick_cool_then_place_in_recep': 2, 'pick_heat_then_place_in_recep': 9, 'pick_two_obj_and_place': 6}"
+alf134_s2,v6_alf_s2_mode_b,strict,134,111,4,2.99,2,2,4,4,5.25,{'pick_heat_then_place_in_recep': 4}
+alf134_s2,v6_alf_s2_mode_b,extended,134,111,15,11.19,8,7,17,15,4.12,"{'look_at_obj_in_light': 2, 'pick_and_place_simple': 2, 'pick_clean_then_place_in_recep': 3, 'pick_cool_then_place_in_recep': 1, 'pick_heat_then_place_in_recep': 6, 'pick_two_obj_and_place': 3}"
+alf134_s3,v6_alf_s3_tage,strict,134,109,2,1.49,2,0,2,2,2.5,{'pick_heat_then_place_in_recep': 2}
+alf134_s3,v6_alf_s3_tage,extended,134,109,15,11.19,6,9,18,15,3.89,"{'pick_and_place_simple': 2, 'pick_clean_then_place_in_recep': 2, 'pick_cool_then_place_in_recep': 2, 'pick_heat_then_place_in_recep': 9, 'pick_two_obj_and_place': 3}"
+alf134_s3,v6_alf_s3_mode_b,strict,134,119,7,5.22,5,2,7,7,3.0,{'pick_heat_then_place_in_recep': 7}
+alf134_s3,v6_alf_s3_mode_b,extended,134,119,16,11.94,11,5,18,16,5.0,"{'pick_and_place_simple': 6, 'pick_clean_then_place_in_recep': 2, 'pick_cool_then_place_in_recep': 4, 'pick_heat_then_place_in_recep': 2, 'pick_two_obj_and_place': 4}"

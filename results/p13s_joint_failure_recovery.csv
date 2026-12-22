@@ -1,0 +1,20 @@
+task_id,repeat,item,target_type_match,goal_aligned_success,task_success,failed_heat_step,retry_step,failed_heat_prefix_sha,retry_prefix_sha,ReliableDropH_failed_heat,ReliableReplaceH_failed_heat,ReliableDropR_retry,ReliableRevertR_retry,JointFailureRecovery,B_selected_step,H_orig_mode,R_orig_mode,R_rel_mode,H_credit_pos,R_idle_orig,R_idle_rel,Joint_and_Hpos,Joint_and_Ridle_orig,Joint_and_Hpos_and_Ridle_orig,Joint_and_Hpos_and_Ridle_rel
+alfworld_02f08b87268e48d3,1,mug 3,0,0,0,7,10,990301d841f167f8,8ade9c48ab222ebf,1,1,1,1,1,7,credit_neg,idle_decay_partial,idle_decay_partial,0,1,1,0,1,0,0
+alfworld_02f08b87268e48d3,2,mug 3,0,0,0,8,11,7d33d37b66e39900,d8b372dc09ef3024,1,1,1,1,1,8,credit_neg,idle_decay_partial,idle_decay_partial,0,1,1,0,1,0,0
+alfworld_02f08b87268e48d3,3,mug 3,0,0,0,8,11,7d33d37b66e39900,d8b372dc09ef3024,0,1,1,1,0,8,idle_decay_partial,idle_decay_partial,idle_decay_partial,0,1,1,0,0,0,0
+alfworld_02f08b87268e48d3,4,mug 3,0,0,0,8,11,7d33d37b66e39900,d8b372dc09ef3024,0,1,1,1,0,8,idle_decay_partial,idle_decay_partial,idle_decay_partial,0,1,1,0,0,0,0
+alfworld_57f3bdca5589b66d,1,potato 1,1,1,1,7,10,3f55b5c5dc98f0a7,69c312dd4f4b098f,1,1,1,1,1,7,credit_pos,idle_decay_partial,idle_decay_partial,1,1,1,1,1,1,1
+alfworld_57f3bdca5589b66d,2,potato 1,1,1,1,7,10,3f55b5c5dc98f0a7,69c312dd4f4b098f,1,1,1,1,1,7,credit_pos,idle_decay_partial,idle_decay_partial,1,1,1,1,1,1,1
+alfworld_57f3bdca5589b66d,3,potato 1,1,1,1,7,10,3f55b5c5dc98f0a7,69c312dd4f4b098f,1,1,1,1,1,7,credit_pos,idle_decay_partial,idle_decay_partial,1,1,1,1,1,1,1
+alfworld_57f3bdca5589b66d,4,potato 1,1,1,1,7,10,3f55b5c5dc98f0a7,69c312dd4f4b098f,1,1,1,1,1,7,credit_pos,idle_decay_partial,idle_decay_partial,1,1,1,1,1,1,1
+alfworld_6a1c88491de97405,1,apple 1,1,1,1,8,12,ed195c306adcb005,a4742084bb1505f5,1,1,1,0,1,1,idle_decay_partial,credit_pos,idle_decay_partial,0,0,1,0,0,0,0
+alfworld_6a1c88491de97405,2,apple 1,1,1,1,8,12,ed195c306adcb005,a4742084bb1505f5,1,1,1,0,1,1,idle_decay_partial,credit_pos,idle_decay_partial,0,0,1,0,0,0,0
+alfworld_6a1c88491de97405,3,apple 1,1,1,1,9,13,b5e00fa5b9c768bb,5c2f3c78ccfc72c0,0,1,1,1,0,3,idle_decay_partial,idle_decay_partial,idle_decay_partial,0,1,1,0,0,0,0
+alfworld_6a1c88491de97405,4,apple 1,1,1,1,10,13,252a07d8c3e4e9c6,8ba912fc18851423,1,1,0,0,0,3,idle_decay_partial,idle_decay_partial,idle_decay_partial,0,1,1,0,0,0,0
+alfworld_897c06eeb0ea8d66,1,egg 1,1,1,1,9,13,9339e967c705d2dc,4e8a93f79dc46b97,1,1,1,1,1,2,idle_decay_partial,credit_pos,idle_decay_partial,0,0,1,0,0,0,0
+alfworld_897c06eeb0ea8d66,3,egg 1,1,1,1,9,12,9339e967c705d2dc,ed17fe638bab648b,1,1,1,1,1,2,idle_decay_partial,credit_pos,idle_decay_partial,0,0,1,0,0,0,0
+alfworld_897c06eeb0ea8d66,4,egg 1,1,1,1,9,13,9339e967c705d2dc,4e8a93f79dc46b97,1,1,1,1,1,2,idle_decay_partial,credit_pos,idle_decay_partial,0,0,1,0,0,0,0
+alfworld_e9f45e4e1d4402f5,1,tomato 1,1,1,1,9,13,7f0c9d5cfb75c460,1df692ea6aba01fa,1,1,1,1,1,1,credit_pos,credit_pos,credit_pos,1,0,0,1,0,0,0
+alfworld_e9f45e4e1d4402f5,2,tomato 1,1,1,1,7,11,4969d82e8ee194b7,bd5d8e4a8b3a59b4,1,1,1,1,1,7,credit_pos,idle_decay_partial,idle_decay_partial,1,1,1,1,1,1,1
+alfworld_e9f45e4e1d4402f5,3,tomato 1,1,1,1,7,10,4969d82e8ee194b7,d0bd2898ba0f8a75,1,1,1,1,1,7,credit_pos,idle_decay_partial,idle_decay_partial,1,1,1,1,1,1,1
+alfworld_e9f45e4e1d4402f5,4,tomato 1,1,1,1,9,12,7f0c9d5cfb75c460,8ae849a240a10efa,1,1,1,1,1,1,idle_decay_partial,credit_pos,idle_decay_partial,0,0,1,0,0,0,0
